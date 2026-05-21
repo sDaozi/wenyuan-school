@@ -1,0 +1,2167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文渊中学校园生活模拟器 v3.2 </title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --bg-color: #ecf0f1;
+            --panel-bg: #ffffff;
+            --panel-variant: rgba(0,0,0,0.04);
+            --text-color: #333333;
+            --accent-color: #e67e22;
+            --accent-strong: #3498db;
+            --accent-soft: #2980b9;
+            --border-color: #ddd;
+        }
+
+        .theme-dark {
+            --bg-color: #101216;
+            --panel-bg: #161b2a;
+            --panel-variant: rgba(255,255,255,0.06);
+            --text-color: #f4f6fb;
+            --primary-color: #111827;
+            --accent-color: #6d9bf1;
+            --accent-strong: #4f78d4;
+            --accent-soft: #3c5fa7;
+            --border-color: #2f364a;
+        }
+
+        .theme-light {
+            --bg-color: #ecf0f1;
+            --panel-bg: #ffffff;
+            --text-color: #333333;
+            --primary-color: #2c3e50;
+            --accent-color: #e67e22;
+            --accent-strong: #3498db;
+            --accent-soft: #2980b9;
+            --border-color: #ddd;
+        }
+
+        body {
+            font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        /* 启动闪屏 */
+        #splash-screen {
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: black;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            font-size: 2em;
+            transition: opacity 2s ease;
+            overflow: hidden;
+        }
+
+        #splash-screen .splash-image {
+            max-width: 70%;
+            max-height: 70%;
+            object-fit: contain;
+            opacity: 0.85;
+            border-radius: 18px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        #splash-screen .splash-caption {
+            position: absolute;
+            bottom: 40px;
+            width: 100%;
+            text-align: center;
+            font-size: 0.9em;
+            opacity: 0.8;
+        }
+
+        #game-container {
+            width: 98%;
+            max-width: 1400px;
+            min-width: 1080px;
+            height: 90vh;
+            background: var(--panel-bg);
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        #achievement-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            min-width: 260px;
+            background: rgba(25, 25, 25, 0.95);
+            color: #f8f8f8;
+            padding: 14px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: 0 18px 45px rgba(0,0,0,0.35);
+            transform: translateY(-120%);
+            opacity: 0;
+            transition: transform 0.35s ease, opacity 0.35s ease;
+            z-index: 2000;
+            pointer-events: none;
+            font-size: 0.95em;
+        }
+
+        #achievement-toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        #achievement-toast h4 {
+            margin: 0 0 6px;
+            font-size: 1em;
+            letter-spacing: 0.04em;
+        }
+
+        #achievement-toast p {
+            margin: 0;
+            color: rgba(255,255,255,0.9);
+            font-size: 0.9em;
+        }
+
+        .btn-theme {
+            background: var(--accent-soft);
+        }
+        .btn-theme:hover {
+            background: var(--accent-strong);
+        }
+
+        /* 顶部状态栏 */
+        #status-bar {
+            background: var(--primary-color);
+            color: white;
+            padding: 10px 12px;
+            display: flex;
+            justify-content: flex-start;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
+            font-size: 0.85em;
+            overflow-x: auto;
+        }
+
+        .stat-box { background: rgba(255,255,255,0.12); padding: 8px 10px; border-radius: 8px; margin: 0; min-width: 120px; max-width: 180px; }
+        .stat-item { display: flex; flex-direction: column; gap: 4px; }
+        .stat-label { font-size: 0.85em; font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .stat-progress { width: 100%; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+        .stat-progress-inner { height: 100%; width: 100%; background: #2ecc71; transition: width 0.3s ease, background-color 0.3s ease; }
+        .stat-value { font-size: 0.85em; text-align: right; color: rgba(255,255,255,0.9); }
+
+        /* 游戏主区域 */
+        #main-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            gap: 18px;
+        }
+
+        #scene-view {
+            flex: 2;
+            padding: 24px;
+            overflow-y: auto;
+            border-right: 1px solid var(--border-color);
+            color: var(--text-color);
+            min-width: 620px;
+        }
+
+        #sidebar {
+            flex: 1.05;
+            min-width: 340px;
+            max-width: 400px;
+            background: var(--panel-bg);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            color: var(--text-color);
+        }
+
+        /* 成就树样式 */
+        #achievement-tree {
+            flex: 1;
+            min-height: 320px;
+            overflow-y: auto;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            padding: 14px;
+            border-radius: 12px;
+            font-size: 0.95em;
+            color: var(--text-color);
+        }
+
+        #achievement-tree.collapsed {
+            display: none;
+        }
+
+        .ach-item { margin-bottom: 8px; color: rgba(255,255,255,0.8); }
+        .theme-light .ach-item { color: #7f8c8d; }
+        .ach-unlocked { color: #27ae60; font-weight: bold; }
+
+        /* 按钮样式 */
+        button, .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--accent-color) !important;
+            color: #ffffff !important;
+            border: 1px solid transparent;
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin: 5px 0;
+            width: 100%;
+            min-height: 44px;
+            font-size: 0.95em;
+            line-height: 1.2;
+            text-align: center;
+            transition: background 0.25s ease, transform 0.2s ease, box-shadow 0.25s ease;
+            box-shadow: 0 5px 12px rgba(0,0,0,0.12);
+        }
+        button:hover, .btn:hover {
+            background: var(--accent-strong) !important;
+            transform: translateY(-1px);
+        }
+        .btn-save { background: #27ae60 !important; }
+        .btn-load { background: #8e44ad !important; }
+        .btn-theme { background: var(--accent-soft) !important; color: #ffffff !important; }
+        .btn-save:hover { background: #229954 !important; }
+        .btn-load:hover { background: #7d3c98 !important; }
+        .btn-theme:hover { background: var(--accent-strong) !important; }
+        button:focus-visible {
+            outline: 2px solid rgba(255,255,255,0.85);
+            outline-offset: 2px;
+        }
+
+        .menu-bar {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .menu-panel {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 12px;
+            background: var(--panel-variant);
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .menu-panel.show {
+            display: flex;
+        }
+
+        /* 转场遮罩 (从v2.0嫁接) */
+        #overlay {
+            position: absolute; top:0; left:0; width:100%; height:100%;
+            background: #1a1a1a; color: white;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s ease;
+            display: flex; justify-content: center; align-items: center; z-index: 50;
+            font-size: 28px; letter-spacing: 3px;
+        }
+        .overlay-active {
+            opacity: 1 !important; pointer-events: all !important;
+        }
+
+        /* 互动区域特调样式 (从v2.0嫁接) */
+        .interactive-zone {
+            background: var(--panel-variant);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 6px solid var(--accent-color);
+            margin-top: 25px;
+            color: var(--text-color);
+        }
+
+        .hallway-scene {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            color: var(--text-color);
+        }
+
+        .hallway-canvas {
+            position: relative;
+            height: 420px;
+            border-radius: 24px;
+            background: radial-gradient(circle at 50% 10%, rgba(255,255,255,0.06), rgba(10,18,30,0.95) 65%);
+            border: 1px solid rgba(255,255,255,0.08);
+            overflow: hidden;
+            box-shadow: inset 0 0 45px rgba(255,255,255,0.03);
+        }
+
+        .hallway-canvas::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(180deg, transparent 0%, rgba(255,255,255,0.03) 35%, transparent 70%);
+            pointer-events: none;
+        }
+
+        .hallway-canvas .lab-sign {
+            position: absolute;
+            top: 20px;
+            left: 24px;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.08);
+            border-radius: 999px;
+            font-size: 0.95em;
+            letter-spacing: 0.05em;
+            color: #f0f8ff;
+            border: 1px solid rgba(255,255,255,0.12);
+        }
+
+        .hallway-canvas .tesla-coil {
+            position: absolute;
+            left: 50%;
+            bottom: 36px;
+            width: 130px;
+            height: 240px;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+        }
+
+        .hallway-canvas .coil-base {
+            width: 130px;
+            height: 30px;
+            background: linear-gradient(90deg, #555 0%, #222 50%, #555 100%);
+            border-radius: 15px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.6);
+        }
+
+        .hallway-canvas .coil-body {
+            position: relative;
+            width: 92px;
+            height: 140px;
+            margin-top: 8px;
+            background: repeating-linear-gradient(180deg, #1a1f2f 0%, #1a1f2f 8px, #7d8aa3 8px, #7d8aa3 10px);
+            border-radius: 50px 50px 8px 8px;
+            box-shadow: inset 0 0 18px rgba(0,0,0,0.6);
+        }
+
+        .hallway-canvas .coil-body::after {
+            content: '';
+            position: absolute;
+            inset: 16px 18px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 999px;
+        }
+
+        .hallway-canvas .coil-sphere {
+            width: 58px;
+            height: 58px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 25%, #f8f9ff 0%, #f1c40f 25%, #d35400 60%, #8b4513 100%);
+            box-shadow: 0 0 28px rgba(241,196,15,0.85);
+            margin-top: -22px;
+            z-index: 2;
+        }
+
+        .hallway-canvas .tesla-lightning {
+            position: absolute;
+            width: 4px;
+            height: 0;
+            left: 50%;
+            top: 40px;
+            transform-origin: top center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+
+        .hallway-canvas .tesla-lightning::before {
+            content: '';
+            position: absolute;
+            left: -2px;
+            top: 0;
+            width: 4px;
+            height: 100%;
+            background: radial-gradient(circle at 50% 0%, #e9f7ff, rgba(233,247,255,0));
+            filter: blur(1px);
+        }
+
+        .hallway-canvas .tesla-lightning.active {
+            opacity: 1;
+            animation: sparkPulse 0.18s ease-in-out infinite;
+        }
+
+        .hallway-canvas .tesla-lightning::after {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 0;
+            width: 24px;
+            height: 100%;
+            background: radial-gradient(circle, rgba(233,247,255,0.35) 0%, rgba(233,247,255,0) 70%);
+            pointer-events: none;
+        }
+
+        .hallway-canvas .metal-rod {
+            position: absolute;
+            width: 24px;
+            height: 160px;
+            border-radius: 12px;
+            background: linear-gradient(180deg, #f8f4e8 0%, #b09f8a 100%);
+            border: 2px solid #c0b9a2;
+            box-shadow: 0 14px 22px rgba(0,0,0,0.15);
+            cursor: grab;
+            left: calc(50% + 120px);
+            bottom: 120px;
+            transform: rotate(-10deg);
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            z-index: 5;
+        }
+
+        .hallway-canvas .metal-rod.active {
+            transform: scale(1.03) rotate(-10deg);
+            box-shadow: 0 20px 30px rgba(0,0,0,0.25);
+        }
+
+        .hallway-feedback {
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(52, 73, 94, 0.15);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: var(--text-color);
+            font-size: 0.95em;
+            line-height: 1.4;
+            margin-top: -6px;
+        }
+
+        .hallway-canvas .placed-item {
+            position: absolute;
+            width: 84px;
+            height: 84px;
+            z-index: 4;
+            border-radius: 18px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.12);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.18);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            padding: 8px;
+        }
+
+        .hallway-canvas .placed-item .equipment-icon {
+            width: 40px;
+            height: 40px;
+            margin: 0;
+        }
+
+        .hallway-canvas .placed-item span {
+            display: none;
+        }
+
+        @keyframes sparkPulse {
+            0%, 100% { filter: drop-shadow(0 0 12px rgba(233,247,255,0.8)); }
+            50% { filter: drop-shadow(0 0 20px rgba(233,247,255,1)); }
+        }
+
+        .hallway-canvas .metal-rod::after {
+            content: '';
+            position: absolute;
+            top: 8px;
+            width: 20px;
+            height: 24px;
+            background: linear-gradient(180deg, #ffd700, #d4af37);
+            border-radius: 6px;
+            box-shadow: inset 0 0 8px rgba(255,255,255,0.6);
+        }
+
+        .equipment-shelf {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 12px;
+        }
+
+        .equipment-item {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 16px;
+            padding: 14px 12px;
+            text-align: center;
+            cursor: grab;
+            color: #f8f9ff;
+            min-height: 110px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 8px;
+            transition: transform 0.2s ease, background 0.25s ease;
+        }
+
+        .equipment-item:hover {
+            background: rgba(255,255,255,0.12);
+            transform: translateY(-2px);
+        }
+
+        .equipment-item span {
+            font-size: 0.95em;
+            display: block;
+        }
+
+        .equipment-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.9em;
+            box-shadow: inset 0 0 12px rgba(0,0,0,0.2);
+        }
+
+        .icon-battery { background: linear-gradient(180deg, #ff8c00, #c0392b); }
+        .icon-wire { background: linear-gradient(180deg, #bdc3c7, #7f8c8d); }
+        .icon-switch { background: linear-gradient(180deg, #34495e, #2c3e50); border: 2px solid #3498db; }
+        .icon-ammeter { background: linear-gradient(180deg, #34495e, #2c3e50); }
+        .icon-voltmeter { background: linear-gradient(180deg, #8e44ad, #5b2c6f); }
+        .icon-rheostat { background: linear-gradient(180deg, #27ae60, #145a32); }
+        .icon-multimeter { background: linear-gradient(180deg, #2980b9, #1f618d); }
+        .icon-led { background: linear-gradient(180deg, #f1c40f, #d35400); box-shadow: inset 0 0 12px rgba(0,0,0,0.2), 0 0 0 rgba(241,196,15,0); }
+        .icon-led.active { box-shadow: inset 0 0 12px rgba(0,0,0,0.2), 0 0 16px rgba(241,196,15,0.8); background: linear-gradient(180deg, #ffff00, #ff6600); }
+        .icon-resistor { background: linear-gradient(180deg, #e74c3c, #c0392b); }
+        .icon-capacitor { background: linear-gradient(180deg, #16a085, #0e6655); }
+        .icon-electroscope { background: linear-gradient(180deg, #d35400, #873600); }
+        .icon-caliper { background: linear-gradient(180deg, #7f8c8d, #34495e); }
+        .icon-micrometer { background: linear-gradient(180deg, #f39c12, #b9770e); }
+        
+        .circuit-info {
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(52, 152, 219, 0.2);
+            border: 1px solid rgba(52, 152, 219, 0.4);
+            color: var(--text-color);
+            font-size: 0.95em;
+            font-weight: 500;
+            margin-bottom: 10px;
+        }
+        
+        .switch-toggle {
+            position: absolute;
+            width: 40px;
+            height: 24px;
+            background: #34495e;
+            border-radius: 12px;
+            cursor: pointer;
+            border: 2px solid #3498db;
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 2px;
+            transition: all 0.3s ease;
+        }
+        
+        .switch-toggle.on {
+            background: #27ae60;
+            justify-content: flex-end;
+        }
+        
+        .switch-toggle::after {
+            content: '';
+            width: 18px;
+            height: 18px;
+            background: white;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .drag-clone {
+            position: absolute;
+            z-index: 1500;
+            pointer-events: none;
+            opacity: 0.95;
+        }
+
+        .equipment-note {
+            padding: 14px 16px;
+            border-radius: 14px;
+            background: rgba(255,255,255,0.08);
+            color: #eef3fb;
+            border: 1px solid rgba(255,255,255,0.12);
+            font-size: 0.92em;
+            line-height: 1.5;
+        }
+
+        select {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+            font-size: 1em;
+            background: var(--panel-bg);
+            color: var(--text-color);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 嵌入背景音乐 -->
+    <audio id="bgMusic" src="backmusic.mp3" loop preload="auto" muted playsinline></audio>
+
+    <!-- 启动动画 -->
+    <div id="splash-screen">
+        <img class="splash-image" src="./xiaohui.png" alt="启动图像">
+        <div class="splash-caption">高一(19)班出品</div>
+    </div>
+
+    <div id="game-container">
+        <div id="overlay">前往新地点...</div>
+        <div id="achievement-toast">
+            <h4>成就达成！</h4>
+            <p id="achievement-toast-text"></p>
+        </div>
+        <div id="status-bar">
+            <div class="stat-box stat-item">
+                <div class="stat-label">❤️ 心情 <span id="val-mood">100</span></div>
+                <div class="stat-progress"><div class="stat-progress-inner" id="fill-mood"></div></div>
+            </div>
+            <div class="stat-box stat-item">
+                <div class="stat-label">⚡ 精力 <span id="val-energy">100</span></div>
+                <div class="stat-progress"><div class="stat-progress-inner" id="fill-energy"></div></div>
+            </div>
+            <div class="stat-box stat-item">
+                <div class="stat-label">🍔 饱食度 <span id="val-hunger">100</span></div>
+                <div class="stat-progress"><div class="stat-progress-inner" id="fill-hunger"></div></div>
+            </div>
+            <div class="stat-box stat-item">
+                <div class="stat-label">💧 水分 <span id="val-thirst">100</span></div>
+                <div class="stat-progress"><div class="stat-progress-inner" id="fill-thirst"></div></div>
+            </div>
+            <div class="stat-box stat-item">
+                <div class="stat-label">⏰ 时间 <span id="val-time">08:00</span></div>
+            </div>
+            <div class="stat-box stat-item">
+                <div class="stat-label">📅 第 <span id="val-day">1</span> 天</div>
+            </div>
+            <div class="stat-box">📍 <span id="val-location">校大门</span></div>
+        </div>
+
+        <div id="main-layout">
+            <!-- 场景交互区 -->
+            <div id="scene-view">
+                <h2 id="scene-title">加载中...</h2>
+                <p id="scene-desc"></p>
+                <div id="interaction-panel"></div>
+            </div>
+
+            <!-- 侧边栏：成就与系统 -->
+            <div id="sidebar">
+                <button id="achievement-toggle" class="btn btn-menu" onclick="toggleAchievementTree()" aria-expanded="false">🏆 课程成就树</button>
+                <div id="achievement-tree" class="collapsed">
+                    <!-- 成就动态生成 -->
+                </div>
+                
+                <hr>
+                <div class="menu-bar">
+                    <button class="btn btn-menu" onclick="toggleMenu()">☰ 菜单</button>
+                    <div id="menu-panel" class="menu-panel">
+                        <button class="btn btn-save" onclick="exportGame()">💾 导出存档</button>
+                        <button class="btn btn-load" onclick="document.getElementById('load-input').click()">📂 导入存档</button>
+                        <button class="btn btn-theme" onclick="toggleTheme()">🎨 切换主题</button>
+                    </div>
+                </div>
+                <input type="file" id="load-input" style="display:none" onchange="importGame(this)">
+
+                <h3>📍 快速导航</h3>
+                <div id="nav-panel"></div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 修复工具函数 ---
+    function clamp(val) {
+        return Math.max(0, Math.min(100, val));
+    }
+
+    // --- 游戏数据结构 ---
+    let gameData = {
+        day: 1,
+        time: 8.0, 
+        stats: { mood: 100, energy: 100, hunger: 100, thirst: 100 },
+        location: 'gate',
+        unlockedAch: [],
+        lastSleepTime: 22,
+        isSleeping: false,
+        isExhausted: false 
+    };
+
+    // --- 成就定义 ---
+    const courseTree = {
+        "语文": ["必修上册", "必修下册", "选择性必修上册", "选择性必修中册", "选择性必修下册"],
+        "数学": ["必修第一册", "必修第二册", "选择性必修第一册", "选择性必修第二册", "选择性必修第三册"],
+        "英语": ["必修第一册", "必修第二册", "必修第三册", "选择性必修第一册", "选择性必修第二册"],
+        "物理": ["必修第一册", "必修第二册", "必修第三册", "选择性必修1"],
+        "化学": ["必修第一册", "必修第二册", "选择性必修1", "选择性必修2", "选择性必修3"],
+        "生物": ["必修第一册", "必修第二册", "选择性必修1", "选择性必修2", "选择性必修3"]
+    };
+
+    const quizBank = [
+        { subject: "语文", q: "《劝学》的作者是谁？", a: "荀子", ach: "必修上册" },
+        { subject: "数学", q: "函数 y=sin(x) 的最小正周期是多少？", a: "2π", ach: "必修第二册" },
+        { subject: "物理", q: "牛顿第二定律的公式是什么？", a: "F=ma", ach: "必修第一册" },
+        { subject: "化学", q: "地壳中含量最高的金属元素是？", a: "铝", ach: "必修第一册" },
+        { subject: "生物", q: "细胞能量工厂是指哪个细胞器？", a: "线粒体", ach: "必修第一册" },
+        { subject: "信息技术", q: "Python中定义函数的关键字是?", a: "def", ach: "信息技术必修一" },
+        { subject: "化学", q: "氯气在常温常压下是什么颜色的气体?", a: "黄绿色", ach: "必修第一册" },
+        { subject: "化学", q: "氨基酸同时含有羧基和氨基,因此它具有什么性?", a: "两性", ach: "必修第二册" },
+        { subject: "化学", q: "氯化铝(AlCl3)在熔融状态下能否导电?(回答 能 或 否)", a: "否", ach: "选择性必修2" },
+        { subject: "生物", q: "细胞进行有氧呼吸的主要场所是哪里?", a: "线粒体", ach: "必修第一册" },
+        { subject: "物理", q: "匀加速直线运动中,力与加速度成正比。牛顿第二定律的公式 F=?", a: "m*a", ach: "必修第一册" },
+        { subject: "数学", q: "三角函数基础:sin²x + cos²x 的值等于多少?", a: "1", ach: "必修第一册" },
+        { subject: "信息技术", q: "Python中用于遍历列表的循环关键字是什么?", a: "for", ach: "选择性必修1" },
+        { subject: "化学", q: "地壳中含量最多的金属元素是?", a: "铝", ach: "必修第一册" },
+        { subject: "化学", q: "工业上制取漂白粉的试剂是氯气和什么?", a: "石灰乳", ach: "必修第一册" },
+        { subject: "化学", q: "实验室制取氨气的化学方程式中,反应物是氯化铵和什么?", a: "氢氧化钙", ach: "必修第二册" },
+        { subject: "化学", q: "钠在空气中燃烧,产物的颜色是什么?", a: "淡黄色", ach: "必修第一册" },
+        { subject: "化学", q: "除去食盐水中混有的镁离子,常加入的试剂是?", a: "氢氧化钠溶液", ach: "必修第一册" },
+        { subject: "化学", q: "浓硫酸具有强氧化性,常温下能使铝、铁发生什么现象?", a: "钝化", ach: "必修第一册" },
+        { subject: "化学", q: "漂白粉的有效成分是什么?", a: "次氯酸钙", ach: "必修第一册" },
+        { subject: "化学", q: "实验室收集二氧化硫气体通常采用什么方法?", a: "向上排空气法", ach: "必修第一册" },
+        { subject: "化学", q: "工业制硫酸过程中,二氧化硫催化氧化的反应条件通常是?", a: "加热、催化剂", ach: "必修第二册" },
+        { subject: "化学", q: "检验溶液中是否含有硫酸根离子的常用试剂是稀盐酸和什么?", a: "氯化钡溶液", ach: "必修第一册" },
+        { subject: "化学", q: "氨气极易溶于水,其实验室喷泉实验利用了什么原理?", a: "压强差", ach: "必修第二册" },
+        { subject: "化学", q: "铜与浓硝酸反应生成的红棕色气体是?", a: "二氧化氮", ach: "必修第一册" },
+        { subject: "化学", q: "硅酸钠水溶液的俗称是什么?", a: "水玻璃", ach: "必修第一册" },
+        { subject: "化学", q: "粗盐提纯实验中,蒸发时玻璃棒的作用是什么?", a: "防止液体局部过热导致液滴飞溅", ach: "必修第一册" },
+        { subject: "化学", q: "金属钠应保存在什么液体中?", a: "煤油", ach: "必修第一册" },
+        { subject: "化学", q: "实验室制取乙烯的反应温度应控制在多少摄氏度?(仅数字)", a: "170", ach: "选择性必修3" },
+        { subject: "化学", q: "乙醇与金属钠反应产生的气体是什么?", a: "氢气", ach: "必修第二册" },
+        { subject: "化学", q: "苯与液溴在铁作催化剂条件下发生的是什么反应类型?", a: "取代反应", ach: "必修第二册" },
+        { subject: "化学", q: "葡萄糖在碱性、加热条件下与银氨溶液反应形成什么?", a: "银镜", ach: "必修第二册" },
+        { subject: "化学", q: "酸碱中和滴定实验中,盛装氢氧化钠溶液应使用什么滴定管?", a: "碱式滴定管", ach: "选择性必修1" },
+        { subject: "化学", q: "甲烷分子的空间构型是什么?", a: "正四面体", ach: "必修第二册" },
+        { subject: "化学", q: "原电池中,发生氧化反应的电极称为什么极?", a: "负极", ach: "必修第二册" },
+        { subject: "化学", q: "电解饱和食盐水时,阳极产生的气体是什么?", a: "氯气", ach: "必修第二册" },
+        { subject: "化学", q: "工业生产中,合成氨反应为了提高产率应采取什么压强条件?", a: "高压", ach: "选择性必修1" },
+        { subject: "化学", q: "升高温度,化学反应速率通常会怎样变化?", a: "增大", ach: "选择性必修1" },
+        { subject: "化学", q: "氢气在氯气中燃烧的火焰颜色是什么?", a: "苍白色", ach: "必修第一册" },
+        { subject: "化学", q: "浓硝酸在光照下变黄的原因是分解产生了什么?", a: "二氧化氮", ach: "必修第一册" },
+        { subject: "化学", q: "苯酚俗称什么?", a: "石炭酸", ach: "选择性必修3" },
+        { subject: "化学", q: "石油的分馏属于什么变化?", a: "物理变化", ach: "必修第二册" },
+        { subject: "化学", q: "煤的干馏属于什么变化?", a: "化学变化", ach: "必修第二册" },
+        { subject: "化学", q: "乙烯使溴水褪色的反应类型是什么?", a: "加成反应", ach: "必修第二册" },
+        { subject: "化学", q: "实验室制取乙酸乙酯时,加入浓硫酸的作用是催化剂和什么?", a: "吸水剂", ach: "必修第二册" },
+        { subject: "化学", q: "蛋白质遇浓硝酸发生的显色反应通常呈现什么颜色?", a: "黄色", ach: "必修第二册" },
+        { subject: "化学", q: "铝热反应中常用的引发剂是氯酸钾和什么?", a: "镁条", ach: "必修第一册" },
+        { subject: "化学", q: "海水提镁过程中,将石灰乳加入苦咸水是为了沉淀什么离子?", a: "镁离子", ach: "必修第二册" },
+        { subject: "化学", q: "构成原子核的微粒通常包括质子和什么?", a: "中子", ach: "必修第一册" },
+        { subject: "化学", q: "元素周期表中,金属性最强的非放射性元素的中文名是?", a: "铯", ach: "必修第一册" },
+        { subject: "化学", q: "同一周期从左到右,元素的原子半径逐渐如何变化?", a: "减小", ach: "必修第一册" },
+        { subject: "化学", q: "含有共价键的离子化合物中,一定含有什么键?", a: "离子键", ach: "必修第一册" },
+        { subject: "化学", q: "干冰升华时,克服的作用力是什么?", a: "分子间作用力", ach: "选择性必修2" },
+        { subject: "化学", q: "水的沸点比硫化氢高,是因为水分子间存在什么?", a: "氢键", ach: "选择性必修2" },
+        { subject: "化学", q: "放热反应中,反应物的总能量比生成物的总能量更怎样?", a: "高", ach: "必修第二册" },
+        { subject: "化学", q: "化学平衡常数K只与什么因素有关?", a: "温度", ach: "选择性必修1" },
+        { subject: "化学", q: "常温下,pH=7的溶液呈什么性?", a: "中性", ach: "选择性必修1" },
+        { subject: "化学", q: "明矾净水的原理是铝离子水解生成的什么具有吸附性?", a: "氢氧化铝胶体", ach: "必修第一册" },
+        { subject: "化学", q: "实验室中,存放氢氧化钠溶液的试剂瓶不能用什么塞子?", a: "玻璃塞", ach: "必修第一册" },
+        { subject: "化学", q: "碳酸氢钠受热分解产生的气体是什么?", a: "二氧化碳", ach: "必修第一册" },
+        { subject: "化学", q: "除去一氧化碳中的二氧化碳,应将气体通过什么溶液?", a: "氢氧化钠溶液", ach: "必修第一册" },
+        { subject: "化学", q: "胶体与溶液的本质区别是分散质粒子的什么不同?", a: "直径", ach: "必修第一册" },
+        { subject: "化学", q: "配制一定物质的量浓度的溶液,定容时仰视刻度线会导致浓度如何变化?", a: "偏低", ach: "必修第一册" },
+        { subject: "化学", q: "阿伏加德罗常数的近似值是多少?", a: "6.02*10^23", ach: "必修第一册" },
+        { subject: "化学", q: "具有相同质子数、不同中子数的原子互称为什么?", a: "同位素", ach: "必修第一册" },
+        { subject: "化学", q: "铁与过量稀硝酸反应生成的铁元素价态是多少?", a: "+3", ach: "必修第一册" },
+        { subject: "化学", q: "乙酸分子中含有的官能团称为什么?", a: "羧基", ach: "必修第二册" },
+        { subject: "化学", q: "油脂在碱性条件下的水解反应又称为什么反应?", a: "皂化反应", ach: "必修第二册" },
+        { subject: "化学", q: "淀粉遇碘单质会变成什么颜色?", a: "蓝色", ach: "必修第二册" },
+        { subject: "化学", q: "生铁和钢的主要区别是含什么元素的量不同?", a: "碳", ach: "必修第一册" },
+        { subject: "化学", q: "实验室制取二氧化碳常使用的酸是?", a: "稀盐酸", ach: "必修第一册" },
+        { subject: "化学", q: "在氧化还原反应中,失去电子的物质被称为什么剂?", a: "还原剂", ach: "必修第一册" },
+        { subject: "生物", q: "生命系统的最基本层次是什么?", a: "细胞", ach: "必修第一册" },
+        { subject: "生物", q: "被称为“生命的燃料”的物质是什么?", a: "葡萄糖", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞内主要的能源物质是什么?", a: "糖类", ach: "选择性必修1" },
+        { subject: "生物", q: "构成生物大分子的单体中,氨基酸是蛋白质的单体,单糖是多糖的单体,什么物质是核酸的单体?", a: "核苷酸", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞中含量最高的化合物是什么?", a: "水", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞内良好的储能物质是什么?", a: "脂肪", ach: "选择性必修1" },
+        { subject: "生物", q: "在细胞膜的成分中,含量最多的是脂质,脂质中含量最多的是什么?", a: "磷脂", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞膜的结构特点是什么?", a: "具有一定的流动性", ach: "选择性必修1" },
+        { subject: "生物", q: "被喻为细胞内的“动力车间”的细胞器是?", a: "线粒体", ach: "选择性必修1" },
+        { subject: "生物", q: "植物细胞中进行光合作用的场所是?", a: "叶绿体", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞内蛋白质合成和加工,以及脂质合成的“车间”是?", a: "内质网", ach: "选择性必修1" },
+        { subject: "生物", q: "被称为“消化车间”,内部含有多种水解酶的细胞器是?", a: "溶酶体", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞核中易被碱性染料染成深色的物质是什么?", a: "染色质", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞核的什么结构与某种RNA的合成以及核糖体的形成有关?", a: "核仁", ach: "选择性必修1" },
+        { subject: "生物", q: "水分子跨膜运输的方式主要是什么?", a: "自由扩散或协助扩散", ach: "选择性必修1" },
+        { subject: "生物", q: "某种物质逆浓度梯度跨膜运输,需要载体并消耗能量,这种方式是什么?", a: "主动运输", ach: "选择性必修1" },
+        { subject: "生物", q: "酶的化学本质绝大多数是什么?", a: "蛋白质", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞生命活动的直接能源物质是什么?", a: "ATP", ach: "选择性必修1" },
+        { subject: "生物", q: "ATP中高能磷酸键水解断裂,释放出能量后生成的物质是?", a: "ADP和Pi", ach: "选择性必修1" },
+        { subject: "生物", q: "有氧呼吸的主要场所是细胞质基质和什么?", a: "线粒体", ach: "选择性必修1" },
+        { subject: "生物", q: "光合作用的光反应阶段在叶绿体的哪里进行?", a: "类囊体薄膜", ach: "选择性必修1" },
+        { subject: "生物", q: "光合作用中释放的氧气来源于什么物质的水解?", a: "水", ach: "选择性必修1" },
+        { subject: "生物", q: "有丝分裂过程中,观察染色体形态和数目的最佳时期是?", a: "中期", ach: "选择性必修1" },
+        { subject: "生物", q: "孟德尔遗传规律中,分离定律发生的时期是减数第几次分裂?", a: "第一次分裂", ach: "必修第二册" },
+        { subject: "生物", q: "细胞凋亡是由什么决定的细胞自动结束生命的过程?", a: "基因", ach: "选择性必修1" },
+        { subject: "生物", q: "减数分裂过程中,同源染色体联会形成的结构称为什么?", a: "四分体", ach: "选择性必修2" },
+        { subject: "生物", q: "格里菲思的肺炎链球菌转化实验证明了什么?", a: "加热杀死的S型细菌中含有某种“转化因子”", ach: "选择性必修2" },
+        { subject: "生物", q: "DNA分子的空间结构是什么?", a: "双螺旋结构", ach: "选择性必修2" },
+        { subject: "生物", q: "DNA分子中,碱基A与T配对,G与什么配对?(仅字母)", a: "C", ach: "选择性必修2" },
+        { subject: "生物", q: "基因是有遗传效应的什么片段?", a: "DNA", ach: "选择性必修2" },
+        { subject: "生物", q: "从DNA到RNA的过程称为什么?", a: "转录", ach: "选择性必修2" },
+        { subject: "生物", q: "游离在细胞质中的氨基酸,以mRNA为模板合成蛋白质的过程称为什么?", a: "翻译", ach: "选择性必修2" },
+        { subject: "生物", q: "镰刀型细胞贫血症的根本原因是发生了什么?", a: "基因突变", ach: "选择性必修2" },
+        { subject: "生物", q: "21三体综合征属于哪种类型的遗传病?", a: "染色体数目异常遗传病", ach: "选择性必修2" },
+        { subject: "生物", q: "现代生物进化理论的核心是什么?", a: "自然选择学说", ach: "选择性必修2" },
+        { subject: "生物", q: "生物进化的基本单位是什么?", a: "种群", ach: "选择性必修2" },
+        { subject: "生物", q: "判断两个群体是否属于同一物种的标准是是否存在什么?", a: "生殖隔离", ach: "选择性必修2" },
+        { subject: "生物", q: "人体内环境的主要组成部分包括血浆、淋巴和什么?", a: "组织液", ach: "选择性必修1" },
+        { subject: "生物", q: "内环境稳态调节的主要机制是什么调节网络?", a: "神经-体液-免疫", ach: "选择性必修1" },
+        { subject: "生物", q: "兴奋在神经纤维上的传导形式是什么?", a: "电信号(神经冲动)", ach: "选择性必修1" },
+        { subject: "生物", q: "突触前膜释放的能引起突触后膜电位变化的物质称为什么?", a: "神经递质", ach: "选择性必修1" },
+        { subject: "生物", q: "人体内唯一能降低血糖浓度的激素是什么?", a: "胰岛素", ach: "选择性必修1" },
+        { subject: "生物", q: "促甲状腺激素释放激素(TRH)是由哪里分泌的?", a: "下丘脑", ach: "选择性必修1" },
+        { subject: "生物", q: "人体的第三道防线主要由什么组成?", a: "免疫器官和免疫细胞", ach: "选择性必修1" },
+        { subject: "生物", q: "能够分泌特异性抗体的细胞是什么?", a: "浆细胞", ach: "选择性必修1" },
+        { subject: "生物", q: "植物生长素的化学本质是什么?", a: "吲哚乙酸", ach: "选择性必修1" },
+        { subject: "生物", q: "胚芽鞘感受光刺激的部位在哪里?", a: "尖端", ach: "选择性必修1" },
+        { subject: "生物", q: "生长素的生理作用具有什么性,即低浓度促进生长,高浓度抑制生长?", a: "两重性", ach: "选择性必修1" },
+        { subject: "生物", q: "种群最基本的空间特征是什么?", a: "种群密度", ach: "选择性必修2" },
+        { subject: "生物", q: "生态系统的能量流动特点是单向流动和什么?", a: "逐级递减", ach: "选择性必修2" },
+        { subject: "生物", q: "生物群落演替的类型包括初生演替和什么?", a: "次生演替", ach: "选择性必修2" },
+        { subject: "生物", q: "碳在生物群落与无机环境之间的循环形式是什么?", a: "二氧化碳", ach: "选择性必修2" },
+        { subject: "生物", q: "生态系统信息传递的作用之一是调节什么关系,以维持生态系统的稳定?", a: "种间关系", ach: "选择性必修2" },
+        { subject: "生物", q: "细胞学说的建立者主要是施莱登和谁?", a: "施旺", ach: "选择性必修1" },
+        { subject: "生物", q: "原核细胞和真核细胞最明显的区别是有无以什么为界限的细胞核?", a: "核膜", ach: "选择性必修1" },
+        { subject: "生物", q: "检测生物组织中的还原糖通常使用什么试剂?", a: "斐林试剂", ach: "选择性必修1" },
+        { subject: "生物", q: "蛋白质变性是指空间结构被破坏,其什么键并未断裂?", a: "肽键", ach: "选择性必修1" },
+        { subject: "生物", q: "叶绿体中色素提取实验中,加入二氧化硅的作用是什么?", a: "使研磨更充分", ach: "选择性必修1" },
+        { subject: "生物", q: "有氧呼吸产生的二氧化碳是在第几阶段产生的?", a: "第二阶段", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞无氧呼吸产生乳酸的过程中,是否产生二氧化碳?", a: "否", ach: "选择性必修1" },
+        { subject: "生物", q: "具有一对相对性状的纯合亲本杂交,F2中显性与隐性的性状分离比约为多少?", a: "3:1", ach: "选择性必修2" },
+        { subject: "生物", q: "测交实验是指F1与什么个体杂交?", a: "隐性纯合子", ach: "选择性必修2" },
+        { subject: "生物", q: "果蝇作为遗传学实验材料的优点之一是它有几对容易区分的相对性状?", a: "多对", ach: "选择性必修2" },
+        { subject: "生物", q: "色盲属于什么染色体隐性遗传病?", a: "X染色体", ach: "选择性必修2" },
+        { subject: "生物", q: "构成DNA骨架的是磷酸和什么交替连接而成?", a: "脱氧核糖", ach: "选择性必修2" },
+        { subject: "生物", q: "DNA复制的方式称为什么?", a: "半保留复制", ach: "选择性必修2" },
+        { subject: "生物", q: "密码子位于哪种RNA分子上?", a: "mRNA", ach: "选择性必修2" },
+        { subject: "生物", q: "人类基因组计划测定的是人类的多少条染色体?", a: "24条", ach: "选择性必修2" },
+        { subject: "生物", q: "诱变育种的原理是什么?", a: "基因突变", ach: "选择性必修2" },
+        { subject: "生物", q: "杂交育种的原理是什么?", a: "基因重组", ach: "选择性必修2" },
+        { subject: "生物", q: "单倍体育种常采用什么技术来获得单倍体植株?", a: "花药离体培养", ach: "选择性必修2" },
+        { subject: "生物", q: "多倍体育种中,常用什么试剂处理萌发的种子或幼苗?", a: "秋水仙素", ach: "选择性必修2" },
+        { subject: "生物", q: "人类生殖细胞中含有的全部基因称为什么?", a: "人类基因组", ach: "选择性必修2" },
+        { subject: "生物", q: "抗利尿激素是由哪里分泌并由垂体释放的?", a: "下丘脑", ach: "选择性必修1" },
+        { subject: "生物", q: "体温调节中枢位于哪里?", a: "下丘脑", ach: "选择性必修1" },
+        { subject: "生物", q: "艾滋病(AIDS)是由什么病毒引起的?(英文缩写)", a: "HIV", ach: "选择性必修1" },
+        { subject: "生物", q: "在特异性免疫中,负责细胞免疫的主要是哪种细胞?", a: "T细胞", ach: "选择性必修1" },
+        { subject: "生物", q: "过敏反应是指已产生免疫的机体,再次接受什么时所发生的组织损伤或功能紊乱?", a: "相同抗原", ach: "选择性必修1" },
+        { subject: "生物", q: "促进果实成熟的植物激素是什么?(中文名)", a: "乙烯", ach: "选择性必修1" },
+        { subject: "生物", q: "种群在资源无限、空间充裕条件下的增长曲线呈什么形?(如:\"A形\")", a: "J", ach: "选择性必修2" },
+        { subject: "生物", q: "种群数量在环境容纳量附近波动,这个最大值称为什么?", a: "K值", ach: "选择性必修2" },
+        { subject: "生物", q: "两种生物生活在一起,相互依存,彼此有利,这种关系称为什么?", a: "互利共生", ach: "选择性必修2" },
+        { subject: "生物", q: "分解者主要是指生态系统中的哪些生物?", a: "细菌和真菌", ach: "选择性必修2" },
+        { subject: "生物", q: "生物多样性包括遗传多样性、物种多样性和什么?", a: "生态系统多样性", ach: "选择性必修2" },
+        { subject: "生物", q: "观察DNA和RNA在细胞中分布的实验中,使用的染色剂是吡罗红和什么?", a: "甲基绿", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞学说认为细胞是一个什么单位?", a: "有机单位", ach: "选择性必修1" },
+        { subject: "生物", q: "水在细胞中以结合水和什么两种形式存在?", a: "自由水", ach: "选择性必修1" },
+        { subject: "生物", q: "无机盐在细胞中大多数以什么形式存在?", a: "离子", ach: "选择性必修1" },
+        { subject: "生物", q: "单糖中,五碳糖包括脱氧核糖和什么?", a: "核糖", ach: "选择性必修1" },
+        { subject: "生物", q: "动物细胞特有的多糖是什么?", a: "糖原", ach: "选择性必修1" },
+        { subject: "生物", q: "固醇类物质包括胆固醇、性激素和什么?", a: "维生素D", ach: "选择性必修1" },
+        { subject: "生物", q: "氨基酸分子通过什么方式连接成肽链?", a: "脱水缩合", ach: "选择性必修1" },
+        { subject: "生物", q: "原核细胞中唯一的细胞器是什么?", a: "核糖体", ach: "选择性必修1" },
+        { subject: "生物", q: "染色体和染色质是同一种物质在细胞什么时期的两种存在状态?", a: "不同时期", ach: "选择性必修1" },
+        { subject: "生物", q: "质壁分离实验中,成熟植物细胞的什么结构相当于一层半透膜?", a: "原生质层", ach: "选择性必修1" },
+        { subject: "生物", q: "影响酶活性的因素主要有温度、水分和什么?(仅字母)", a: "pH", ach: "选择性必修1" },
+        { subject: "生物", q: "叶绿体中的色素主要吸收红光和什么光?", a: "蓝紫光", ach: "选择性必修1" },
+        { subject: "生物", q: "有丝分裂后期,着丝粒分裂导致什么数目加倍?", a: "染色体", ach: "选择性必修1" },
+        { subject: "生物", q: "细胞分化的实质是基因的什么执行?", a: "选择性表达", ach: "选择性必修1" },
+        { subject: "物理", q: "在描述物体运动时,被选作参考的物体称为什么?", a: "参考系", ach: "必修第一册" },
+        { subject: "物理", q: "速度是描述物体运动快慢和什么的物理量?", a: "方向", ach: "必修第一册" },
+        { subject: "物理", q: "自由落体运动的性质是什么运动?", a: "初速度为零的匀加速直线运动", ach: "必修第一册" },
+        { subject: "物理", q: "重力的大小与物体的质量成正比,比例系数g通常取多少?", a: "9.8m/s^2", ach: "必修第一册" },
+        { subject: "物理", q: "弹力产生的条件是接触且发生什么?", a: "弹性形变", ach: "必修第一册" },
+        { subject: "物理", q: "胡克定律公式F=kx中,k代表什么?", a: "劲度系数", ach: "必修第一册" },
+        { subject: "物理", q: "滑动摩擦力的大小与正压力及什么因素有关?", a: "动摩擦因数", ach: "必修第一册" },
+        { subject: "物理", q: "牛顿第一定律又称为什么定律?", a: "惯性定律", ach: "必修第一册" },
+        { subject: "物理", q: "物体的惯性大小只与物体的什么有关?", a: "质量", ach: "必修第一册" },
+        { subject: "物理", q: "牛顿第二定律的数学表达式是什么?", a: "F=ma", ach: "必修第一册" },
+        { subject: "物理", q: "作用力与反作用力大小相等、方向相反,且作用在什么上?", a: "不同的物体", ach: "必修第一册" },
+        { subject: "物理", q: "平抛运动在水平方向上做什么运动?", a: "匀速直线运动", ach: "必修第二册" },
+        { subject: "物理", q: "平抛运动在竖直方向上做什么运动?", a: "自由落体运动", ach: "必修第二册" },
+        { subject: "物理", q: "向心力的作用效果是改变运动物体的什么?", a: "速度方向", ach: "必修第二册" },
+        { subject: "物理", q: "万有引力定律是谁发现的?", a: "牛顿", ach: "必修第二册" },
+        { subject: "物理", q: "开普勒第一定律认为所有行星绕太阳运动的轨道都是什么?", a: "椭圆", ach: "必修第二册" },
+        { subject: "物理", q: "第一宇宙速度的值约为多少?(以km/s为单位)", a: "7.9km/s", ach: "必修第二册" },
+        { subject: "物理", q: "恒力做功的公式是W=Fscosθ,其中θ是力与什么的夹角?", a: "位移", ach: "必修第二册" },
+        { subject: "物理", q: "只有重力或弹力做功时,系统的什么保持不变?", a: "机械能", ach: "必修第二册" },
+        { subject: "物理", q: "动量是矢量,其定义式p等于什么?", a: "mv", ach: "选择性必修一" },
+        { subject: "物理", q: "动量守恒定律成立的条件是系统所受什么为零?", a: "合外力", ach: "选择性必修一" },
+        { subject: "物理", q: "机械波传播的是振动形式和什么?", a: "能量", ach: "选择性必修一" },
+        { subject: "物理", q: "库仑定律公式中的k被称为什么常数?", a: "静电力常量", ach: "必修第三册" },
+        { subject: "物理", q: "电场强度的定义式E等于什么?", a: "F/q", ach: "必修第三册" },
+        { subject: "物理", q: "正电荷受到的电场力方向与该点电场强度方向如何?", a: "相同", ach: "必修第三册" },
+        { subject: "物理", q: "电势差又称为什么?", a: "电压", ach: "必修第三册" },
+        { subject: "物理", q: "电容器电容的定义式C等于什么?", a: "Q/U", ach: "必修第三册" },
+        { subject: "物理", q: "电流的微观表达式I=nevS中,n代表什么?", a: "单位体积内的自由电荷数", ach: "必修第三册" },
+        { subject: "物理", q: "部分电路欧姆定律的表达式是什么?", a: "I=U/R", ach: "必修第三册" },
+        { subject: "物理", q: "串联电路中,总电阻等于各部分电阻之什么?", a: "和", ach: "必修第三册" },
+        { subject: "物理", q: "电功的常用单位是焦耳,符号是什么?", a: "J", ach: "必修第三册" },
+        { subject: "物理", q: "电源的电动势描述了电源把其他形式的能转化为何种能量的本领?", a: "电能", ach: "必修第三册" },
+        { subject: "物理", q: "闭合电路欧姆定律表达式是什么?", a: "I=E/(R+r)", ach: "必修第三册" },
+        { subject: "物理", q: "磁感应强度的单位是什么?(仅中文)", a: "特斯拉", ach: "必修第三册" },
+        { subject: "物理", q: "判断安培力方向使用哪只手?", a: "左手", ach: "选择性必修二" },
+        { subject: "物理", q: "洛伦兹力是磁场对什么的作用力?", a: "运动电荷", ach: "选择性必修二" },
+        { subject: "物理", q: "穿过闭合回路的磁通量发生变化时,回路中会产生什么?", a: "感应电流", ach: "选择性必修二" },
+        { subject: "物理", q: "楞次定律用于判断感应电流的什么?", a: "方向", ach: "选择性必修二" },
+        { subject: "物理", q: "理想变压器原副线圈的电压比等于什么比?", a: "匝数比", ach: "选择性必修二" },
+        { subject: "物理", q: "远距离输电为了减少线损,通常采用什么方式?", a: "高压输电", ach: "选择性必修二" },
+        { subject: "物理", q: "布朗运动反映了液体分子的什么运动?", a: "无规则热运动", ach: "选择性必修三" },
+        { subject: "物理", q: "分子间同时存在引力和斥力,当分子间距增大时,斥力如何变化?", a: "减小", ach: "选择性必修三" },
+        { subject: "物理", q: "温度是分子平均什么能的标志?", a: "动能", ach: "选择性必修三" },
+        { subject: "物理", q: "光的折射定律又称为什么定律?", a: "斯涅尔定律", ach: "选择性必修一" },
+        { subject: "物理", q: "光由光密介质射入光疏介质,当入射角大于临界角时会发生什么?", a: "全反射", ach: "选择性必修一" },
+        { subject: "物理", q: "双缝干涉实验证明了光具有什么性?", a: "波动性", ach: "选择性必修一" },
+        { subject: "物理", q: "光电效应实验证明了光具有什么性?", a: "粒子性", ach: "选择性必修三" },
+        { subject: "物理", q: "波尔原子模型认为电子的轨道是什么的?", a: "量子化的(或不连续的)", ach: "选择性必修三" },
+        { subject: "物理", q: "原子核由质子和什么组成?", a: "中子", ach: "选择性必修三" },
+        { subject: "物理", q: "α射线本质上是什么流?", a: "氦核流", ach: "选择性必修三" },
+        { subject: "物理", q: "核反应中,大核分裂成中等质量核的过程称为什么?", a: "重核裂变", ach: "选择性必修三" },
+        { subject: "物理", q: "爱因斯坦质能方程是什么?", a: "E=m*c^2", ach: "选择性必修三" },
+        { subject: "物理", q: "打点计时器使用的电源是什么电源?", a: "交流电源", ach: "必修第一册" },
+        { subject: "物理", q: "电火花计时器的工作电压是多少伏?", a: "220V", ach: "必修第一册" },
+        { subject: "物理", q: "探究加速度与力、质量的关系实验采用了什么科学方法?", a: "控制变量法", ach: "必修第一册" },
+        { subject: "物理", q: "验证机械能守恒定律实验中,是否需要测量重物的质量?", a: "不需要", ach: "必修第二册" },
+        { subject: "物理", q: "多用电表测量电阻前,必须进行什么操作?", a: "欧姆调零", ach: "必修第三册" },
+        { subject: "物理", q: "游标卡尺有10分度、20分度和多少分度三种规格?", a: "50分度", ach: "必修第一册" },
+        { subject: "物理", q: "螺旋测微器又称为什么,精度为0.01mm?", a: "千分尺", ach: "必修第一册" },
+        { subject: "物理", q: "物体速度大小不变而方向改变时,加速度是否为零?", a: "不为零", ach: "必修第一册" },
+        { subject: "物理", q: "做曲线运动的物体,其所受合外力的方向一定指向轨迹的哪一侧?", a: "凹侧", ach: "必修第二册" },
+        { subject: "物理", q: "在匀速圆周运动中,哪些物理量是保持不变的?", a: "线速度大小(或角速度、周期)", ach: "必修第二册" },
+        { subject: "物理", q: "什么是唯一能量不量子化的基本运动形式?", a: "机械运动(经典力学范围内)", ach: "必修第一册" },
+        { subject: "物理", q: "电场线越密的地方,电场强度越怎样?", a: "强", ach: "必修第三册" },
+        { subject: "物理", q: "沿电场线方向,电势如何变化?", a: "降低", ach: "必修第三册" },
+        { subject: "物理", q: "电荷量e的值是多少库仑?", a: "1.6×10^-19C", ach: "必修第三册" },
+        { subject: "物理", q: "安培定则用于判断什么的方向?", a: "电流产生的磁场(或磁场方向)", ach: "必修第三册" },
+        { subject: "物理", q: "导体棒切割磁感线产生的感应电动势公式是什么?", a: "E=BLv", ach: "选择性必修二" },
+        { subject: "物理", q: "自感现象是由于导体本身的什么发生变化而产生的?", a: "电流", ach: "选择性必修二" },
+        { subject: "物理", q: "光在真空中的传播速度约为多少?", a: "3.0×10^8m/s", ach: "必修第三册" },
+        { subject: "物理", q: "红光和紫光在真空中哪种光的波长更长?", a: "红光", ach: "选择性必修一" },
+        { subject: "物理", q: "物体内能是所有分子热运动动能与什么的时刻总和?", a: "分子势能", ach: "选择性必修三" },
+        { subject: "物理", q: "绝对零度对应的摄氏温度是多少?", a: "-273.15℃", ach: "选择性必修三" },
+        { subject: "物理", q: "根据热力学第二定律,热量能不能自发地从低温物体传向高温物体?", a: "不能", ach: "选择性必修三" },
+        { subject: "物理", q: "卢瑟福通过什么实验提出了原子的核式结构模型?", a: "α粒子散射实验", ach: "选择性必修三" },
+        { subject: "物理", q: "氢原子光谱是连续光谱还是线状光谱?", a: "线状光谱", ach: "选择性必修三" },
+        { subject: "物理", q: "在衰变过程中,电荷数和什么数是守恒的?", a: "质量数", ach: "选择性必修三" },
+        { subject: "物理", q: "太阳内部进行的主要是哪种核反应?", a: "轻核聚变", ach: "选择性必修三" },
+        { subject: "物理", q: "力的合成与分解遵循什么法则?", a: "平行四边形定则", ach: "必修第一册" },
+        { subject: "物理", q: "处于静止状态或匀速直线运动状态的物体,所受合外力为多少?", a: "零", ach: "必修第一册" },
+        { subject: "物理", q: "超重现象发生时,物体具有向上的什么?", a: "加速度", ach: "必修第一册" },
+        { subject: "物理", q: "失重现象发生时,物体对支持面的压力如何变化?", a: "减小", ach: "必修第一册" },
+        { subject: "物理", q: "在同一点电荷形成的电场中,离点电荷越远,电场强度越怎样?", a: "弱", ach: "必修第三册" },
+        { subject: "物理", q: "电场力做功与路径是否有关?", a: "无关", ach: "必修第三册" },
+        { subject: "物理", q: "理想气体的内能只与什么有关?", a: "温度", ach: "选择性必修三" },
+        { subject: "英语", q: "单词 'ambition' 的中文意思是什么?", a: "抱负/雄心", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'succeed in doing sth.' 的中文意思是什么?", a: "成功做某事", ach: "必修第一册" },
+        { subject: "英语", q: "在定语从句中，先行词是人且作主语时，引导词通常用什么?", a: "who", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'influence' 作为动词时的含义是什么?", a: "影响", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'set an example' 的含义是什么?", a: "树立榜样", ach: "必修第二册" },
+        { subject: "英语", q: "高考核心语法：It is the first time that I ___ (see) the film. (填时态)", a: "have seen", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'expectation' 的动词形式是什么?", a: "expect", ach: "必修第三册" },
+        { subject: "英语", q: "在名著《大期望》中，主人公的名字是什么?", a: "Pip", ach: "选择性必修一" },
+        { subject: "英语", q: "短语 'make a difference' 的含义是什么?", a: "有影响/起作用", ach: "必修第三册" },
+        { subject: "英语", q: "虚拟语气：If I ___ (be) you, I would go there. (填入正确形式)", a: "were", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'valuable' 的名词形式是什么?", a: "value", ach: "必修第一册" },
+        { subject: "英语", q: "定语从句引导词：指代物且在从句中作主语或宾语，常用 which 或什么?", a: "that", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'fortune' 在《大期望》背景下常指什么?", a: "财产/大笔钱/命运", ach: "选择性必修一" },
+        { subject: "英语", q: "非谓语动词：He sat there, ___ (read) a book. (填入正确形式)", a: "reading", ach: "选择性必修一" },
+        { subject: "英语", q: "短语 'in terms of' 的中文意思是什么?", a: "在...方面/就...而言", ach: "必修第三册" },
+        { subject: "英语", q: "单词 'curriculum' 的复数形式是什么?", a: "curricula", ach: "必修第一册" },
+        { subject: "英语", q: "主谓一致：Neither you nor he ___ (be) right.", a: "is", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'stand for' 的含义是什么?", a: "代表/象征", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'responsible' 的名词形式是什么?", a: "responsibility", ach: "必修第二册" },
+        { subject: "英语", q: "强调句型结构：It is/was + 被强调部分 + ___ + 其余部分.", a: "that/who", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'get used to sth.' 中 to 的词性是什么?", a: "介词", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'creative' 的动词形式是什么?", a: "create", ach: "必修第一册" },
+        { subject: "英语", q: "倒装句：Only in this way ___ we solve the problem. (填助动词)", a: "can", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'literature' 的含义是什么?", a: "文学", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'break out' 常指什么爆发?", a: "战争/火灾/疾病", ach: "必修第二册" },
+        { subject: "英语", q: "高考常考：The reason ___ he was late was that he missed the bus.", a: "why", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'patience' 的形容词形式是什么?", a: "patient", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'take part in' 的近义短语是什么?", a: "participate in", ach: "必修第二册" },
+        { subject: "英语", q: "被动语态：The house ___ (build) next year. (填入正确形式)", a: "will be built", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'survive' 的名词形式是什么?", a: "survival", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'apply for' 的中文意思是什么?", a: "申请", ach: "必修第一册" },
+        { subject: "英语", q: "状语从句：___ (尽管) it rained, they went out.", a: "Although/Though", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'academic' 的含义是什么?", a: "学术的", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'result in' 的近义短语是什么?", a: "lead to", ach: "必修第三册" },
+        { subject: "英语", q: "非谓语动词：The building ___ (complete) last year is our library.", a: "completed", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'frightened' 与 'frightening'，哪一个描述人的感受?", a: "frightened", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'depend on' 的中文意思是什么?", a: "依靠/取决于", ach: "必修第一册" },
+        { subject: "英语", q: "高考词汇辨析：'contain' 和 'include'，哪一个表示完全包含?", a: "contain", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'diverse' 的名词形式是什么?", a: "diversity", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'refer to' 的含义是什么?", a: "提到/涉及/查阅", ach: "必修第一册" },
+        { subject: "英语", q: "时态：By the end of last month, we ___ (learn) 1000 words.", a: "had learned", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'consequence' 的中文意思是什么?", a: "结果/后果", ach: "选择性必修二" },
+        { subject: "英语", q: "短语 'concentrate on' 的含义是什么?", a: "专注于", ach: "选择性必修一" },
+        { subject: "英语", q: "高考句型：Looking forward to ___ (hear) from you.", a: "hearing", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'identity' 的含义是什么?", a: "身份", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'consist of' 的含义是什么?", a: "由...组成", ach: "必修第三册" },
+        { subject: "英语", q: "虚拟语气：I wish I ___ (know) the answer now.", a: "knew", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'traditional' 的名词形式是什么?", a: "tradition", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'come up with' 的含义是什么?", a: "想出/提出", ach: "必修第三册" },
+        { subject: "英语", q: "名词性从句：___ (无论什么) he said is true.", a: "Whatever", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'curiosity' 的形容词形式是什么?", a: "curious", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'be familiar with' 的中文意思是什么?", a: "对...熟悉", ach: "必修第二册" },
+        { subject: "英语", q: "高考非谓语动词：___ (finish) my homework, I went home.", a: "Having finished", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'original' 的含义是什么?", a: "起初的/原版的", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'put off' 的中文意思是什么?", a: "推迟", ach: "必修第一册" },
+        { subject: "英语", q: "比较级前缀：___ (更少) than 50 people were there.", a: "Fewer", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'psychology' 的中文含义是什么?", a: "心理学", ach: "选择性必修一" },
+        { subject: "英语", q: "短语 'as a result' 的含义是什么?", a: "结果/因此", ach: "必修第一册" },
+        { subject: "英语", q: "高考填空：The car ___ (repair) now is mine.", a: "being repaired", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'destination' 的中文含义是什么?", a: "目的地", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'be proud of' 的含义是什么?", a: "为...自豪", ach: "必修第一册" },
+        { subject: "英语", q: "情态动词：You ___ (mustn't/needn't) finish it today. It's not urgent.", a: "needn't", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'adventure' 的形容词形式是什么?", a: "adventurous", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'account for' 的含义是什么?", a: "解释/占据", ach: "必修第三册" },
+        { subject: "英语", q: "定语从句：He is the person ___ I think can do it.", a: "who", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'atmosphere' 的含义是什么?", a: "大气层/气氛", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'care for' 的近义短语是什么?", a: "look after", ach: "必修第二册" },
+        { subject: "英语", q: "主谓一致：The number of students ___ (be) 500.", a: "is", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'effective' 的名词形式是什么?", a: "effect", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'cut down' 的中文意思是什么?", a: "削减/减少", ach: "必修第二册" },
+        { subject: "英语", q: "高考填空：He is used to ___ (get) up early.", a: "getting", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'generous' 的中文含义是什么?", a: "慷慨的/大方的", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'bring about' 的含义是什么?", a: "引起/导致", ach: "选择性必修二" },
+        { subject: "英语", q: "宾语从句：I don't know ___ (是否) he will come.", a: "whether/if", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'complex' 的反义词是什么?", a: "simple", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'pay attention to' 后面接什么动词形式?", a: "v-ing/动名词", ach: "必修第一册" },
+        { subject: "英语", q: "虚拟语气：If it ___ (rain) tomorrow, I would stay home.", a: "should rain/were to rain", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'architecture' 的含义是什么?", a: "建筑学/建筑风格", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'pick up' 在接电话以外的一个常用含义是什么?", a: "捡起/学会/接某人", ach: "必修第一册" },
+        { subject: "英语", q: "高考填空：___ (surprise) to everyone, he won.", a: "Surprisingly", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'voluntary' 的名词形式是什么?", a: "volunteer", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'keep in touch with' 的含义是什么?", a: "保持联系", ach: "必修第一册" },
+        { subject: "英语", q: "分词短语作状语：___ (give) more time, I can do it better.", a: "Given", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'environment' 的形容词形式是什么?", a: "environmental", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'go through' 的含义是什么?", a: "经历/仔细检查", ach: "必修第二册" },
+        { subject: "英语", q: "感叹句结构：___ a beautiful day it is!", a: "What", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'flexible' 的中文含义是什么?", a: "灵活的", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'in addition' 的近义词是什么?", a: "moreover/besides", ach: "必修第二册" },
+        { subject: "英语", q: "高考填空：I had hardly reached home ___ it started to rain.", a: "when", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'accurate' 的副词形式是什么?", a: "accurately", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'leave behind' 的含义是什么?", a: "留下/忘带/抛在后面", ach: "必修第二册" },
+        { subject: "英语", q: "祈使句：___ (study) hard, and you will succeed.", a: "Study", ach: "必修第一册" },
+        { subject: "英语", q: "单词 'potential' 的含义是什么?", a: "潜能/潜在的", ach: "必修第一册" },
+        { subject: "英语", q: "短语 'be committed to' 的含义是什么?", a: "致力于", ach: "选择性必修一" },
+        { subject: "英语", q: "高考常考：Not until he came back ___ I know the news. (用倒装)", a: "did", ach: "选择性必修一" },
+        { subject: "英语", q: "单词 'harmony' 的中文意思是什么?", a: "和谐", ach: "必修第三册" },
+        { subject: "英语", q: "短语 'on behalf of' 的中文含义是什么?", a: "代表某人", ach: "必修第一册" },
+        { subject: "英语", q: "被动语态：He is said ___ (be) in Beijing now.", a: "to be", ach: "必修第二册" },
+        { subject: "英语", q: "单词 'significance' 的形容词形式是什么?", a: "significant", ach: "必修第二册" },
+        { subject: "英语", q: "短语 'deal with' 的含义是什么?", a: "处理", ach: "必修第一册" },
+        { subject: "数学", q: "已知 sin α = 1/2，且 α 为第二象限角，则 cos α 的值为？", a: "-√3/2", ach: "必修第一册" },
+        { subject: "数学", q: "二倍角公式：cos 2α 等于哪三个常用表达式？", a: "cos²α-sin²α, 2cos²α-1, 1-2sin²α", ach: "必修第一册" },
+        { subject: "数学", q: "计算：sin(π/3) 的值是多少？", a: "√3/2", ach: "必修第一册" },
+        { subject: "数学", q: "计算：2 * sin(7π/6) 的值是多少？", a: "-1", ach: "必修第一册" },
+        { subject: "数学", q: "计算：2 * cos(7π/6) 的值是多少？", a: "-√3", ach: "必修第一册" },
+        { subject: "数学", q: "圆锥的体积公式 V 等于什么？", a: "(1/3)πr²h", ach: "必修第二册" },
+        { subject: "数学", q: "一个顶角为 120 度的等腰三角形，其底边长度是腰长的多少倍？", a: "√3 倍", ach: "必修第二册" },
+        { subject: "数学", q: "在复数范围内，i² 的值是多少？", a: "-1", ach: "必修第二册" },
+        { subject: "数学", q: "已知向量 a=(1,2), b=(x,1)，若 a⊥b，则 x 的值为？", a: "-2", ach: "必修第二册" },
+        { subject: "数学", q: "函数 f(x) = ln x 的导数 f'(x) 是什么？", a: "1/x", ach: "选择性必修第二册" },
+        { subject: "数学", q: "若直线 l 与平面 α 内的任意直线都垂直，则直线 l 与平面 α 的位置关系是？", a: "垂直 (l⊥α)", ach: "必修第二册" },
+        { subject: "数学", q: "两平行直线 3x+4y-2=0 与 3x+4y+3=0 之间的距离是？", a: "1", ach: "选择性必修第一册" },
+        { subject: "数学", q: "椭圆 x²/a² + y²/b² = 1 (a>b>0) 的离心率 e 的公式是什么？", a: "e = c/a", ach: "选择性必修第一册" },
+        { subject: "数学", q: "双曲线 x²/4 - y²/9 = 1 的渐近线方程是？", a: "y = ±(3/2)x", ach: "选择性必修第一册" },
+        { subject: "数学", q: "抛物线 y² = 4x 的准线方程是？", a: "x = -1", ach: "选择性必修第一册" },
+        { subject: "数学", q: "等差数列 {an} 中，a1=2, d=3，则 a10 的值为？", a: "29", ach: "选择性必修第二册" },
+        { subject: "数学", q: "等比数列 {an} 的前 n 项和公式（当公比 q≠1 时）是什么？", a: "Sn = a1(1-qⁿ)/(1-q)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "函数 f(x) = eˣ 的导数 f'(x) 是什么？", a: "eˣ", ach: "选择性必修第二册" },
+        { subject: "数学", q: "排列组合：从 5 个人中选 2 个人当代表，有多少种选法？", a: "10 (C₅²)", ach: "选择性必修第三册" },
+        { subject: "数学", q: "二项式 (x+1)ⁿ 展开式的通项公式是什么？", a: "Tk+1 = Cₙᵏ * xⁿ⁻ᵏ", ach: "选择性必修第三册" },
+        { subject: "数学", q: "若 P(A)=0.3, P(B)=0.4，且 A, B 相互独立，则 P(AB) 为？", a: "0.12", ach: "选择性必修第三册" },
+        { subject: "数学", q: "正态分布曲线关于哪条直线对称？", a: "x = μ", ach: "选择性必修第三册" },
+        { subject: "数学", q: "直线 y=x+1 的倾斜角是多少度？", a: "45°", ach: "选择性必修第一册" },
+        { subject: "数学", q: "圆 x²+y²-2x=0 的圆心坐标和半径分别是？", a: "(1,0), r=1", ach: "选择性必修第一册" },
+        { subject: "数学", q: "空间向量中，a·b = |a||b| cos θ，其中 θ 指的是？", a: "向量 a 与 b 的夹角", ach: "选择性必修第一册" },
+        { subject: "数学", q: "函数 f(x) = sin x + cos x 的最大值是多少？", a: "√2", ach: "必修第一册" },
+        { subject: "数学", q: "已知 f(x) 是奇函数，且 f(1)=2，则 f(-1) 的值是？", a: "-2", ach: "必修第一册" },
+        { subject: "数学", q: "指数函数 y = aˣ (a>0 且 a≠1) 恒过哪个定点？", a: "(0,1)", ach: "必修第一册" },
+        { subject: "数学", q: "对数换底公式：logₐb 等于什么？", a: "ln b / ln a (或 logₖb / logₖa)", ach: "必修第一册" },
+        { subject: "数学", q: "若 a>b，则 ac² > bc² 是否一定成立？", a: "不一定 (当 c=0 时不成立)", ach: "必修第一册" },
+        { subject: "数学", q: "基本不等式：a+b ≥ 2√ab 成立的条件是什么？", a: "a>0, b>0", ach: "必修第一册" },
+        { subject: "数学", q: "在 △ABC 中，正弦定理的形式是什么？", a: "a/sin A = b/sin B = c/sin C = 2R", ach: "必修第二册" },
+        { subject: "数学", q: "在 △ABC 中，已知 a, b 和夹角 C，余弦定理求 c² 的公式是？", a: "c² = a² + b² - 2ab cos C", ach: "必修第二册" },
+        { subject: "数学", q: "棱长为 a 的正方体，其体对角线长度为？", a: "√3 a", ach: "必修第二册" },
+        { subject: "数学", q: "函数 f(x) = x³ 的极值点是多少？", a: "无极值点 (导数为 0 但不改变符号)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "若 sin α + cos α = m，则 sin α cos α 等于？", a: "(m²-1)/2", ach: "必修第一册" },
+        { subject: "数学", q: "周期函数 f(x) = tan x 的最小正周期是多少？", a: "π", ach: "必修第一册" },
+        { subject: "数学", q: "一个几何体的三视图都是圆，则该几何体是？", a: "球体", ach: "必修第二册" },
+        { subject: "数学", q: "平面向量中，若 a=(x1,y1), b=(x2,y2)，则 a·b = ？", a: "x1x2 + y1y2", ach: "必修第二册" },
+        { subject: "数学", q: "导数的几何意义是什么？", a: "曲线在点处的切线斜率", ach: "选择性必修第二册" },
+        { subject: "数学", q: "回归直线方程 y = bx + a 必过哪个样本中心点？", a: "(x拔, y拔)", ach: "选择性必修第三册" },
+        { subject: "数学", q: "集合 {1, 2} 的子集个数是多少？", a: "4 个 (∅, {1}, {2}, {1,2})", ach: "必修第一册" },
+        { subject: "数学", q: "已知 log₂x = 3，则 x 的值是？", a: "8", ach: "必修第一册" },
+        { subject: "数学", q: "函数 y = cos(2x + π/3) 的对称轴方程是？", a: "2x + π/3 = kπ (k∈Z)", ach: "必修第一册" },
+        { subject: "数学", q: "分层抽样中，每个个体被抽到的概率是否相等？", a: "相等", ach: "必修第二册" },
+        { subject: "数学", q: "异面直线所成角的取值范围是？", a: "(0, π/2]", ach: "必修第二册" },
+        { subject: "数学", q: "直线与平面平行的判定定理核心条件是？", a: "线不在面内，且与面内一线平行", ach: "必修第二册" },
+        { subject: "数学", q: "点 (1,1) 到直线 x-y+2=0 的距离是？", a: "√2", ach: "选择性必修第一册" },
+        { subject: "数学", q: "圆 x²+y²=4 与直线 x+y=0 的位置关系是？", a: "相交", ach: "选择性必修第一册" },
+        { subject: "数学", q: "若 sin α = -3/5，则 sin(-α) 等于？", a: "3/5", ach: "必修第一册" },
+        { subject: "数学", q: "在等差数列中，a2+a8 等于 a1 加上多少？", a: "a9 (或 a3+a7)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "函数 f(x) = x + 1/x (x>0) 的最小值是多少？", a: "2", ach: "必修第一册" },
+        { subject: "数学", q: "向量 a 旋转 90 度后得到的向量与原向量的数量积为？", a: "0", ach: "必修第二册" },
+        { subject: "数学", q: "零点存在性定理的条件是函数图像连续且？", a: "区间端点函数值异号 (f(a)f(b)<0)", ach: "必修第一册" },
+        { subject: "数学", q: "用斜二测画法画水平放置的圆，视觉效果是什么形状？", a: "椭圆", ach: "必修第二册" },
+        { subject: "数学", q: "双曲线的焦距是指什么之间的距离？", a: "两个焦点 F1, F2", ach: "选择性必修第一册" },
+        { subject: "数学", q: "若抛物线焦点在 y 轴正半轴上，标准方程形式为？", a: "x² = 2py (p>0)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "函数 y = tan(x/2) 的定义域是？", a: "{x|x ≠ π + 2kπ, k∈Z}", ach: "必修第一册" },
+        { subject: "数学", q: "空间直角坐标系中，点 (1,2,3) 关于原点的对称点是？", a: "(-1,-2,-3)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "若 a·b < 0，则向量 a 与 b 的夹角 θ 为？", a: "钝角 (或 π/2 < θ ≤ π)", ach: "必修第二册" },
+        { subject: "数学", q: "定义在 R 上的偶函数满足 f(x+2)=f(x)，则该函数的周期是？", a: "2", ach: "必修第一册" },
+        { subject: "数学", q: "全称量词命题“∀x∈R, x²≥0”的否定形式是？", a: "∃x₀∈R, x₀²<0", ach: "必修第一册" },
+        { subject: "数学", q: "在空间中，垂直于同一条直线的两条直线的位置关系是？", a: "平行、相交或异面", ach: "必修第二册" },
+        { subject: "数学", q: "二面角的平面角是如何定义的？", a: "在棱上任取一点，在两个半平面内分别作垂直于棱的射线", ach: "必修第二册" },
+        { subject: "数学", q: "若 |a+b| = |a-b|，则向量 a, b 的位置关系是？", a: "垂直 (a⊥b)", ach: "必修第二册" },
+        { subject: "数学", q: "函数 f(x) = sin(ωx + φ) 的频率 f 等于？", a: "ω / 2π", ach: "必修第一册" },
+        { subject: "数学", q: "求导法则：(uv)' 等于什么？", a: "u'v + uv'", ach: "选择性必修第二册" },
+        { subject: "数学", q: "求导法则：(u/v)' 等于什么？", a: "(u'v - uv') / v²", ach: "选择性必修第二册" },
+        { subject: "数学", q: "复合函数 y = f(g(x)) 的导数 y' 等于？", a: "f'(g(x)) * g'(x)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "定积分 ∫[0,π] sin x dx 的结果是？", a: "2", ach: "选择性必修第二册" },
+        { subject: "数学", q: "古典概型中，每个样本点出现的可能性？", a: "相等", ach: "必修第二册" },
+        { subject: "数学", q: "互斥事件 A, B 的并事件概率 P(A∪B) = ？", a: "P(A) + P(B)", ach: "必修第二册" },
+        { subject: "数学", q: "条件概率 P(B|A) 的计算公式是？", a: "P(AB) / P(A)", ach: "选择性必修第三册" },
+        { subject: "数学", q: "离散型随机变量 X 的数学期望 E(X) 反映了什么？", a: "均值（平均水平）", ach: "选择性必修第三册" },
+        { subject: "数学", q: "二项分布 X~B(n, p) 的期望 E(X) 为？", a: "np", ach: "选择性必修第三册" },
+        { subject: "数学", q: "二项分布 X~B(n, p) 的方差 D(X) 为？", a: "np(1-p)", ach: "选择性必修第三册" },
+        { subject: "数学", q: "若直线斜率不存在，则倾斜角为？", a: "90° (π/2)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "圆标准方程 (x-a)²+(y-b)²=r² 中，圆心是？", a: "(a,b)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "空间向量数量积 a·b 为 0 是 a⊥b 的什么条件？", a: "充要条件 (非零向量前提下)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "直线与平面所成角的范围是？", a: "[0, π/2]", ach: "必修第二册" },
+        { subject: "数学", q: "函数 f(x) = x²ln x 的单调递增区间是？", a: "(e⁻¹/², +∞)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "在立体几何中，面面垂直的性质定理核心结论是？", a: "面内垂直于交线的线垂直于另一个面", ach: "必修第二册" },
+        { subject: "数学", q: "正四面体的四个面都是什么形状？", a: "等边三角形", ach: "必修第二册" },
+        { subject: "数学", q: "已知等差数列 a1=1, an=2n-1，则 S10 为？", a: "100", ach: "选择性必修第二册" },
+        { subject: "数学", q: "sin 15° 的精确值是多少？", a: "(√6-√2)/4", ach: "必修第一册" },
+        { subject: "数学", q: "cos 75° 的精确值是多少？", a: "(√6-√2)/4", ach: "必修第一册" },
+        { subject: "数学", q: "若 logₐ2 < logₐ3，则底数 a 的取值范围是？", a: "a > 1", ach: "必修第一册" },
+        { subject: "数学", q: "函数 f(x) = √x 的定义域是？", a: "[0, +∞)", ach: "必修第一册" },
+        { subject: "数学", q: "三角形面积公式 S = 1/2 ab sin C 适用于所有三角形吗？", a: "是", ach: "必修第二册" },
+        { subject: "数学", q: "单位向量的长度是多少？", a: "1", ach: "必修第二册" },
+        { subject: "数学", q: "斜率为 k 的直线过点 (x0, y0)，点斜式方程是？", a: "y - y0 = k(x - x0)", ach: "选择性必修第一册" },
+        { subject: "数学", q: "圆的一般方程 x²+y²+Dx+Ey+F=0 表示圆的条件是？", a: "D²+E²-4F > 0", ach: "选择性必修第一册" },
+        { subject: "数学", q: "椭圆焦点在 x 轴上，焦距为 6，则 c 等于？", a: "3", ach: "选择性必修第一册" },
+        { subject: "数学", q: "函数的极大值一定比极小值大吗？", a: "不一定", ach: "选择性必修第二册" },
+        { subject: "数学", q: "数列 {(-1)ⁿ} 是等比数列吗？", a: "是 (首项 -1, 公比 -1)", ach: "选择性必修第二册" },
+        { subject: "数学", q: "两个不重合的平面平行的判定定理是？", a: "一个面内有两条相交直线与另一个面平行", ach: "必修第二册" },
+        { subject: "数学", q: "导数大于 0 时，原函数在该区间内？", a: "单调递增", ach: "选择性必修第二册" },
+        { subject: "数学", q: "排列数公式 Aₙᵐ 等于？", a: "n! / (n-m)!", ach: "选择性必修第三册" },
+        { subject: "数学", q: "组合数公式 Cₙᵐ 等于？", a: "n! / [m!(n-m)!]", ach: "选择性必修第三册" },
+        { subject: "数学", q: "随机变量的方差 D(X) 越大，说明数据越？", a: "离散 (波动大)", ach: "选择性必修第三册" },
+        { subject: "语文", q: "《高中必修二》：社会主义市场经济体制的基本特征是什么？", a: "坚持公有制为主体、多种所有制经济共同发展", ach: "必修下册" },
+        { subject: "语文", q: "中国特色社会主义最本质的特征是什么？", a: "中国共产党领导", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘以’在‘请立太子为王，以绝秦望’中是什么用法？", a: "连词，表示目的，来", ach: "必修下册" },
+        { subject: "语文", q: "《阿 Q 正传》的作者是谁？", a: "鲁迅", ach: "必修下册" },
+        { subject: "语文", q: "《哈姆莱特》是哪位剧作家的代表作？", a: "莎士比亚", ach: "必修下册" },
+        { subject: "语文", q: "成语辨析：‘首当其冲’是指第一个受到攻击或灾难，是否可以指‘首先’？", a: "不可以", ach: "必修上册" },
+        { subject: "语文", q: "古诗鉴赏：‘表现手法’中的‘托物言志’常用于哪类意象？", a: "梅、兰、竹、菊等", ach: "选择性必修上册" },
+        { subject: "语文", q: "《林教头风雪山神庙》选自哪部四大名著？", a: "《水浒传》", ach: "必修下册" },
+        { subject: "语文", q: "辩论赛中，‘归谬法’是指什么？", a: "先假设对方观点正确，推导至荒谬结论，从而驳倒对方", ach: "选择性必修上册" },
+        { subject: "语文", q: "‘社会存在决定社会意识’属于什么哲学范畴？", a: "唯物史观", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘而’在‘青，取之于蓝，而青于蓝’中表示什么关系？", a: "转折关系", ach: "必修上册" },
+        { subject: "语文", q: "《茶馆》的作者是谁？", a: "老舍", ach: "必修下册" },
+        { subject: "语文", q: "通假字：‘失其所与，不知’中的‘知’通什么字？", a: "智", ach: "必修下册" },
+        { subject: "语文", q: "《复活》是哪位俄国作家的长篇小说？", a: "列夫·托尔斯泰", ach: "选择性必修中册" },
+        { subject: "语文", q: "‘新发展理念’的具体内容是什么？", a: "创新、协调、绿色、开放、共享", ach: "必修下册" },
+        { subject: "语文", q: "文言文特有句式：‘不吾知也’属于什么句式？", a: "宾语前置句", ach: "必修下册" },
+        { subject: "语文", q: "《雷雨》中的女性悲剧形象是谁？", a: "繁漪（或侍萍）", ach: "必修下册" },
+        { subject: "语文", q: "‘江山社稷’中的‘稷’原本指什么？", a: "谷神", ach: "必修下册" },
+        { subject: "语文", q: "被誉为‘史家之绝唱，无韵之离骚’的作品是？", a: "《史记》", ach: "选择性必修中册" },
+        { subject: "语文", q: "‘人类命运共同体’体现了中国外交的什么主张？", a: "合作共赢、共同发展", ach: "必修下册" },
+        { subject: "语文", q: "古诗词中‘柳’这个意象通常表达什么情感？", a: "惜别、留恋（取‘留’的谐音）", ach: "必修上册" },
+        { subject: "语文", q: "《装在套子里的人》作者契诃夫是哪国人？", a: "俄国", ach: "必修下册" },
+        { subject: "语文", q: "‘修辞手法’中，‘借代’与‘借喻’的区别核心在于什么？", a: "借代重相关性，借喻重相似性", ach: "必修上册" },
+        { subject: "语文", q: "《边城》的作者是谁？", a: "沈从文", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘其’在‘其孰能讥之乎’中表示什么语气？", a: "反问语气", ach: "必修下册" },
+        { subject: "语文", q: "中国梦的基本内涵是什么？", a: "国家富强、民族振兴、人民幸福", ach: "必修下册" },
+        { subject: "语文", q: "《老人与海》的作者海明威属于美国文学史上的哪一派别？", a: "迷惘的一代", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘赋、比、兴’是哪部诗歌总集的表现手法？", a: "《诗经》", ach: "选择性必修下册" },
+        { subject: "语文", q: "文言文词类活用：‘左右欲刃相如’中‘刃’的意思是？", a: "名词作动词，杀掉", ach: "选择性必修中册" },
+        { subject: "语文", q: "现代文阅读中，‘论证方式’分为哪两种？", a: "立论和驳论", ach: "选择性必修上册" },
+        { subject: "语文", q: "《大卫·科波菲尔》的作者是谁？", a: "狄更斯", ach: "必修下册" },
+        { subject: "语文", q: "‘红豆’在古诗词中代表什么？", a: "相思", ach: "必修上册" },
+        { subject: "语文", q: "《促织》选自哪部短篇小说集？", a: "《聊斋志异》", ach: "必修下册" },
+        { subject: "语文", q: "‘高质量发展’的首要任务是什么？", a: "建设现代化产业体系（或创新引领）", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘焉’在‘置杯焉则胶’中是什么用法？", a: "兼词，于之/在那里", ach: "选择性必修下册" },
+        { subject: "语文", q: "《红楼梦》的作者是？", a: "曹雪芹", ach: "必修下册" },
+        { subject: "语文", q: "现代文阅读中，常见的‘逻辑关系’包括哪些？", a: "因果、并列、递进、转折", ach: "选择性必修上册" },
+        { subject: "语文", q: "‘草船借箭’的故事发生在哪个时期？", a: "三国时期", ach: "必修下册" },
+        { subject: "语文", q: "《窦娥冤》的作者是谁？", a: "关汉卿", ach: "必修下册" },
+        { subject: "语文", q: "什么是‘实事求是’？", a: "从实际出发，探求事物内部联系及其发展规律", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘之’在‘蚓无爪牙之利’中是什么用法？", a: "定语后置的标志", ach: "必修上册" },
+        { subject: "语文", q: "《巴黎圣母院》的作者是谁？", a: "雨果", ach: "选择性必修下册" },
+        { subject: "语文", q: "古诗鉴赏中，‘双关’分为哪两类？", a: "谐音双关和语义双关", ach: "必修上册" },
+        { subject: "语文", q: "《苏武传》选自哪部史书？", a: "《汉书》", ach: "选择性必修中册" },
+        { subject: "语文", q: "‘绿水青山就是金山银山’体现了什么文明观？", a: "生态文明观", ach: "必修下册" },
+        { subject: "语文", q: "《记念刘和珍君》中‘不在沉默中爆发，就在沉默中灭亡’的语境意义？", a: "呼吁民众反抗反动派的暴行", ach: "必修上册" },
+        { subject: "语文", q: "‘骚体诗’源于哪位作家的创作？", a: "屈原", ach: "选择性必修下册" },
+        { subject: "语文", q: "文言文：‘沛公军霸上’中‘军’的意思是？", a: "名词作动词，驻扎", ach: "必修下册" },
+        { subject: "语文", q: "《变形记》的作者卡夫卡是哪种文学流派的代表？", a: "表现主义", ach: "选择性必修中册" },
+        { subject: "语文", q: "社会主义核心价值观中，‘社会’层面的要求是什么？", a: "自由、平等、公正、法治", ach: "必修下册" },
+        { subject: "语文", q: "《师说》中‘弟子不必不如师’体现了什么教育思想？", a: "教学相长、不耻下问", ach: "必修上册" },
+        { subject: "语文", q: "‘婉约派’词人的代表人物有哪些？", a: "柳永、李清照", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘全过程人民民主’的特征是什么？", a: "最广泛、最真实、最管用", ach: "必修下册" },
+        { subject: "语文", q: "《孔雀东南飞》被誉为‘乐府双璧’之一，另一部是？", a: "《木兰诗》", ach: "选择性必修下册" },
+        { subject: "语文", q: "文言虚词：‘则’在‘于其身也，则耻师焉’中表示？", a: "转折关系", ach: "必修上册" },
+        { subject: "语文", q: "《雷雨》故事发生的时间跨度大约是多少？", a: "一天（遵循‘三一律’）", ach: "必修下册" },
+        { subject: "语文", q: "中国文学史上第一部现实主义诗歌总集是？", a: "《诗经》", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘供给侧结构性改革’的核心目标是什么？", a: "提高供给质量", ach: "必修下册" },
+        { subject: "语文", q: "文言文：‘先国家之急而后私仇也’中的‘先、后’用法是？", a: "意动用法（以...为先/后）", ach: "选择性必修中册" },
+        { subject: "语文", q: "《百年孤独》的作者是谁？", a: "马尔克斯", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘意境’是由哪两个要素构成的？", a: "意（主观情意）和境（客观物象）", ach: "必修上册" },
+        { subject: "语文", q: "‘按劳分配’的主体前提是什么？", a: "生产资料公有制", ach: "必修下册" },
+        { subject: "语文", q: "《蜀道难》的作者是谁？", a: "李白", ach: "选择性必修下册" },
+        { subject: "语文", q: "成语辨析：‘万人空巷’是形容冷清还是热闹？", a: "热闹（指家家户户的人都出来了）", ach: "必修上册" },
+        { subject: "语文", q: "《六国论》认为六国灭亡的主要原因是什么？", a: "弊在赂秦", ach: "必修下册" },
+        { subject: "语文", q: "‘五位一体’总体布局具体指哪些方面？", a: "经济、政治、文化、社会、生态文明", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘与’在‘失其所与，不知’中是什么意思？", a: "动词，结交/亲附", ach: "必修下册" },
+        { subject: "语文", q: "《玩偶之家》的作者易卜生是哪国人？", a: "挪威", ach: "必修下册" },
+        { subject: "语文", q: "‘豪放派’词人的代表人物有哪些？", a: "苏轼、辛弃疾", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘文化自信’中的文化包括哪三部分？", a: "优秀传统文化、革命文化、先进文化", ach: "必修下册" },
+        { subject: "语文", q: "《廉颇蔺相如列传》中‘渑池之会’蔺相如逼秦王做了什么？", a: "击缶", ach: "选择性必修中册" },
+        { subject: "语文", q: "文言文：‘吾从而师之’中‘师’的用法是？", a: "意动用法（以...为师）", ach: "必修上册" },
+        { subject: "语文", q: "‘三言二拍’中‘二拍’的作者是谁？", a: "凌濛初", ach: "必修下册" },
+        { subject: "语文", q: "‘共同富裕’是社会主义的什么要求？", a: "本质要求", ach: "必修下册" },
+        { subject: "语文", q: "《离骚》的诗体形式称为什么？", a: "楚辞体", ach: "选择性必修下册" },
+        { subject: "语文", q: "现代文阅读：‘中心论点’通常出现在文章的什么位置？", a: "开头、结尾或标题", ach: "选择性必修上册" },
+        { subject: "语文", q: "《祝福》中祥林嫂死在哪一个节日？", a: "祝福（除夕）", ach: "必修下册" },
+        { subject: "语文", q: "‘乡村振兴战略’的总要求是什么？", a: "产业兴旺、生态宜居、乡风文明、治理有效、生活富裕", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘所’在‘道之所存，师之所存也’中是？", a: "助词，与动词构成名词性短语", ach: "必修上册" },
+        { subject: "语文", q: "《京华烟云》的作者是谁？", a: "林语堂", ach: "必修下册" },
+        { subject: "语文", q: "‘乐府诗’最初是指什么？", a: "音乐机关采集的民歌", ach: "选择性必修下册" },
+        { subject: "语文", q: "‘人类文明新形态’是由中国共产党领导人民创造的吗？", a: "是", ach: "必修下册" },
+        { subject: "语文", q: "《劝学》的作者是谁？", a: "荀子", ach: "必修上册" },
+        { subject: "语文", q: "文言文：‘群臣吏民能面刺寡人之过者’属于什么句式？", a: "定语后置句", ach: "必修下册" },
+        { subject: "语文", q: "《哈姆莱特》的主题被称为‘___的悲剧’？", a: "延宕（或复仇）", ach: "必修下册" },
+        { subject: "语文", q: "‘马克思主义中国化’的最新成果是什么？", a: "习近平新时代中国特色社会主义思想", ach: "必修下册" },
+        { subject: "语文", q: "《秋兴八首（其一）》的作者是谁？", a: "杜甫", ach: "选择性必修下册" },
+        { subject: "语文", q: "成语辨析：‘目无全牛’是形容技艺生疏还是熟练？", a: "熟练", ach: "必修上册" },
+        { subject: "语文", q: "《陈情表》的作者是谁？", a: "李密", ach: "选择性必修中册" },
+        { subject: "语文", q: "‘依法治国’的核心是什么？", a: "依宪治国", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘也’在‘项脊轩，旧南阁子也’表示什么语气？", a: "判断语气", ach: "必修下册" },
+        { subject: "语文", q: "《牡丹亭》的作者是谁？", a: "汤显祖", ach: "必修下册" },
+        { subject: "语文", q: "‘白描’这种描写手法最突出的特点是？", a: "不加渲染，寥寥几笔勾勒形态", ach: "必修上册" },
+        { subject: "语文", q: "‘构建国内国际双循环新发展格局’以什么为主体？", a: "国内大循环", ach: "必修下册" },
+        { subject: "语文", q: "《项脊轩志》中表达对祖母深切怀念的细节是？", a: "祖母留下的象牙笏（或手谕）", ach: "必修下册" },
+        { subject: "语文", q: "文言虚词：‘乎’在‘生乎吾前，其闻道也固先乎吾’中相当于哪个字？", a: "于", ach: "必修上册" },
+        { subject: "语文", q: "《荷塘月色》中‘热闹是它们的，我什么也没有’表达了作者怎样的心境？", a: "孤独、苦闷及淡淡的喜悦后的哀愁", ach: "必修上册" },
+        { subject: "语文", q: "‘四个自信’具体指什么？", a: "道路自信、理论自信、制度自信、文化自信", ach: "必修下册" },
+        { subject: "语文", q: "《琵琶行》中描写琵琶声‘大珠小珠落玉盘’运用了什么修辞？", a: "比喻", ach: "选择性必修下册" },
+        { subject: "语文", q: "文言文：‘不者，若属皆且为所虏’中‘且’的意思是？", a: "将要", ach: "必修下册" }
+    ];
+
+    window.onload = () => {
+        const splash = document.getElementById('splash-screen');
+        const container = document.getElementById('game-container');
+
+        setTimeout(() => {
+            splash.style.opacity = '0';
+            setTimeout(() => {
+                splash.style.display = 'none';
+                container.style.display = 'flex';
+                initGame();
+                startBackgroundMusic();
+            }, 2000);
+        }, 1500);
+
+        // 修复自动播放限制：先静音自动播放，再在用户首次点击后恢复声音
+        document.body.addEventListener('click', () => {
+            const bgMusic = document.getElementById('bgMusic');
+            if (!bgMusic) return;
+            if (bgMusic.paused) {
+                bgMusic.play().then(() => {
+                    bgMusic.muted = false;
+                    window.bgMusicStarted = true;
+                }).catch(() => {
+                    // 如果失败，则保持静音状态，等待下一次可用交互
+                    bgMusic.muted = true;
+                });
+            } else if (bgMusic.muted) {
+                bgMusic.muted = false;
+            }
+        }, { once: true });
+    };
+
+    function startBackgroundMusic() {
+        if (window.bgMusicStarted) return;
+        const bgMusic = document.getElementById('bgMusic');
+        if (bgMusic) {
+            bgMusic.volume = 0.4; // 设置适中的背景音量
+            bgMusic.muted = true;
+            bgMusic.play().then(() => {
+                window.bgMusicStarted = true;
+            }).catch((error) => {
+                console.log("浏览器自动播放策略限制了音频，需要等待用户交互才能播放。", error);
+            });
+        }
+    }
+
+    function initGame() {
+        loadTheme();
+        renderAchTree();
+        updateUI();
+        navigateTo('gate');
+    }
+
+    function showAchievementToast(text) {
+        const toast = document.getElementById('achievement-toast');
+        const toastText = document.getElementById('achievement-toast-text');
+        if (!toast || !toastText) return;
+        toastText.innerText = text;
+        toast.classList.add('show');
+        clearTimeout(window.achievementToastTimer);
+        window.achievementToastTimer = setTimeout(() => {
+            toast.classList.remove('show');
+        }, 3200);
+    }
+
+    function setTheme(mode) {
+        document.body.classList.toggle('theme-dark', mode === 'dark');
+        document.body.classList.toggle('theme-light', mode === 'light');
+        localStorage.setItem('wenyuanTheme', mode);
+    }
+
+    function toggleTheme() {
+        const isDark = document.body.classList.contains('theme-dark');
+        setTheme(isDark ? 'light' : 'dark');
+    }
+
+    function loadTheme() {
+        const saved = localStorage.getItem('wenyuanTheme');
+        setTheme(saved === 'dark' ? 'dark' : 'light');
+    }
+
+    function updateUI() {
+        checkCriticalStats();
+        const dayEl = document.getElementById('val-day');
+        if (dayEl) dayEl.innerText = gameData.day;
+
+        let hours = Math.floor(gameData.time);
+        let mins = Math.floor((gameData.time % 1) * 60);
+        const timeEl = document.getElementById('val-time');
+        if (timeEl) timeEl.innerText = `${hours.toString().padStart(2,'0')}:${mins.toString().padStart(2,'0')}`;
+        
+        const moodValue = Math.round(gameData.stats.mood);
+        const energyValue = Math.round(gameData.stats.energy);
+        const hungerValue = Math.round(gameData.stats.hunger);
+        const thirstValue = Math.round(gameData.stats.thirst);
+
+        document.getElementById('val-mood').innerText = moodValue;
+        document.getElementById('val-energy').innerText = energyValue;
+        document.getElementById('val-hunger').innerText = hungerValue;
+        document.getElementById('val-thirst').innerText = thirstValue;
+
+        updateStatBar('fill-mood', moodValue);
+        updateStatBar('fill-energy', energyValue);
+        updateStatBar('fill-hunger', hungerValue);
+        updateStatBar('fill-thirst', thirstValue);
+        
+        let locName = scenes[gameData.location] ? scenes[gameData.location].title.split(' - ')[1] || scenes[gameData.location].title : '未知';
+        document.getElementById('val-location').innerText = locName;
+        
+        renderAchTree();
+    }
+
+    function updateStatBar(barId, value) {
+        const bar = document.getElementById(barId);
+        if (!bar) return;
+        bar.style.width = `${Math.max(0, Math.min(100, value))}%`;
+        if (value >= 80) {
+            bar.style.backgroundColor = '#2ecc71';
+        } else if (value >= 60) {
+            bar.style.backgroundColor = '#3498db';
+        } else if (value >= 40) {
+            bar.style.backgroundColor = '#f1c40f';
+        } else if (value >= 20) {
+            bar.style.backgroundColor = '#e67e22';
+        } else {
+            bar.style.backgroundColor = '#e74c3c';
+        }
+    }
+
+    function renderAchTree() {
+        const treeDiv = document.getElementById('achievement-tree');
+        treeDiv.innerHTML = '';
+        for (let subject in courseTree) {
+            let subBox = document.createElement('div');
+            subBox.innerHTML = `<strong>${subject}</strong>`;
+            courseTree[subject].forEach(book => {
+                let isDone = gameData.unlockedAch.includes(`${subject}-${book}`);
+                subBox.innerHTML += `<div class="ach-item ${isDone?'ach-unlocked':''}">
+                    ${isDone?'✅':'📖'} ${book}
+                </div>`;
+            });
+            treeDiv.appendChild(subBox);
+        }
+    }
+
+    function toggleAchievementTree() {
+        const treeDiv = document.getElementById('achievement-tree');
+        const toggleBtn = document.getElementById('achievement-toggle');
+        if (!treeDiv || !toggleBtn) return;
+        const isCollapsed = treeDiv.classList.toggle('collapsed');
+        toggleBtn.setAttribute('aria-expanded', String(!isCollapsed));
+        toggleBtn.textContent = isCollapsed ? '🏆 展开课程成就树' : '🏆 收起课程成就树';
+    }
+
+    function checkCriticalStats() {
+        let shouldTeleport = false;
+
+        if (gameData.stats.hunger <= 5) {
+            gameData.stats.hunger = gameData.stats.hunger + 10;
+            if (gameData.location !== 'dorm') {
+                alert('你饿昏了，被同学送回学生公寓进行恢复。');
+                navigateTo('dorm');
+            } else {
+                alert('你晕倒了，宿管阿姨及时地发现了你，休息后已无大碍。')
+                gameData.stats.mood = clamp(gameData.stats.mood - 10);
+            }
+        }
+        if (gameData.stats.energy <= 5) {
+            gameData.stats.energy = gameData.stats.energy + 10;
+            if (gameData.location !== 'dorm') {
+                alert('你感觉浑身无力，晕倒了，被同学送回学生公寓进行恢复。');
+                navigateTo('dorm');
+            } else {
+                alert('你晕倒了，宿管阿姨及时地发现了你，休息后已无大碍。')
+                gameData.stats.mood = clamp(gameData.stats.mood - 10);
+            }
+        }
+        if (gameData.stats.thirst <= 5) {
+            gameData.stats.thirst = gameData.stats.thirst + 10;
+            if (gameData.location !== 'dorm') {
+                alert('你脱水了，被同学送回学生公寓进行恢复。');
+                navigateTo('dorm');
+            } else {
+                alert('你晕倒了，宿管阿姨及时地发现了你，休息后已无大碍。')
+                gameData.stats.mood = clamp(gameData.stats.mood - 10);
+            }
+        }
+        if (gameData.stats.mood <= 25) {
+            gameData.stats.mood = gameData.stats.mood + 10;
+            if (gameData.location !== 'counseling') {
+                alert('你崩溃了，已被送往心理辅导室进行恢复。');
+                navigateTo('counseling');
+            } else {
+                alert('你崩溃了，心理老师正在陪伴你，休息后已无大碍。');
+                gameData.stats.mood = clamp(gameData.stats.mood - 10);
+            }
+        }
+    }
+
+    function passTime(h) {
+        gameData.time += h;
+        
+        // 修复：添加 clamp 限制，防止降为负数，同时加入了水分消耗
+        gameData.stats.hunger = clamp(gameData.stats.hunger - h * 5);
+        gameData.stats.energy = clamp(gameData.stats.energy - h * 8);
+        gameData.stats.thirst = clamp(gameData.stats.thirst - h * 8);
+
+        if (gameData.time >= 24) {
+            gameData.day++;
+            gameData.time -= 24;
+            checkSleepPenalty();
+        }
+        
+        updateUI();
+    }
+
+    function checkSleepPenalty() {
+        if (!gameData.isSleeping && (gameData.time > 0 && gameData.time < 5)) {
+            gameData.isExhausted = true;
+        } else {
+            gameData.isExhausted = false;
+        }
+    }
+
+    function sleep(hours) {
+        showOverlay("正在进入深度睡眠...");
+        setTimeout(() => {
+            gameData.time += hours;
+            
+            let recoveryMax = gameData.isExhausted ? 70 : 100;
+            // 修复：应用 clamp
+            gameData.stats.energy = clamp(Math.min(recoveryMax, gameData.stats.energy + (hours * 12)));
+            gameData.stats.mood = clamp(gameData.stats.mood + 20);
+            gameData.stats.hunger = clamp(gameData.stats.hunger - (hours * 2));
+            gameData.stats.thirst = clamp(gameData.stats.thirst - (hours * 3));
+            
+            if (gameData.time >= 24) {
+                gameData.day++;
+                gameData.time -= 24;
+                gameData.isExhausted = false; 
+            }
+            
+            hideOverlay();
+            updateUI(); 
+            // 如果原本不在宿舍就传送到宿舍
+            if (gameData.location !== 'dorm') navigateTo('dorm');
+        }, 1000);
+    }
+
+    function takeQuiz() {
+        let q = quizBank[Math.floor(Math.random() * quizBank.length)];
+        let userAns = prompt(`【${q.subject}测试】\n问题:${q.q}`);
+        
+        if (userAns === q.a) {
+            let achId = `${q.subject}-${q.ach}`;
+            alert("回答正确！解锁成就：" + q.ach);
+            if (!gameData.unlockedAch.includes(achId)) {
+                gameData.unlockedAch.push(achId);
+                showAchievementToast(`成就已解锁：${q.ach}`);
+            }
+            gameData.stats.mood = clamp(gameData.stats.mood + 10);
+        } else {
+            alert("遗憾，回答错误。正确答案是：" + q.a);
+            gameData.stats.mood = clamp(gameData.stats.mood - 5);
+        }
+        passTime(0.5);
+    }
+
+    function runExperiment() {
+        const r1 = document.getElementById('reagent1').value;
+        const r2 = document.getElementById('reagent2').value;
+        const resultText = document.getElementById('experiment-result');
+
+        passTime(0.5); 
+
+        if (r1 === 'HCl_conc' && r2 === 'MnO2') {
+            resultText.innerText = "【成功制备氯气】现象:加热下产生黄绿色气体。生成物:MnCl₂ + Cl₂↑ + 2H₂O";
+            gameData.stats.mood = clamp(gameData.stats.mood + 15);
+        } else if (r1 === 'H2O2' && r2 === 'MnO2') {
+            resultText.innerText = "【成功制备氧气】现象:产生大量气泡。生成物:2H₂O + O₂↑ (MnO₂作催化剂)";
+            gameData.stats.mood = clamp(gameData.stats.mood + 15);
+        } else if ((r1 === 'H2SO4_dil' || r1 === 'HCl_dil') && r2 === 'Zn') {
+            let salt = r1 === 'H2SO4_dil' ? 'ZnSO₄' : 'ZnCl₂';
+            resultText.innerText = `【成功制备氢气】现象:锌溶解，产生可燃气体。生成物:${salt} + H₂↑`;
+            gameData.stats.mood = clamp(gameData.stats.mood + 15);
+        } else if ((r1 === 'HCl_dil' || r1 === 'HCl_conc') && r2 === 'NaOH') {
+            resultText.innerText = "现象:烧杯外壁发热。生成物:NaCl + H₂O";
+            gameData.stats.mood = clamp(gameData.stats.mood + 5);
+        } else if ((r1 === 'HCl_dil' || r1 === 'HCl_conc') && r2 === 'Na2CO3') {
+            resultText.innerText = "现象:固体溶解,产生大量气泡。生成物:NaCl + H₂O + CO₂↑";
+            gameData.stats.mood = clamp(gameData.stats.mood + 10);
+        } else if (r1 === 'H2SO4_dil' && r2 === 'NaOH') {
+            resultText.innerText = "现象:发热。生成物:Na₂SO₄ + H₂O";
+            gameData.stats.mood = clamp(gameData.stats.mood + 5);
+        } else if (r1 === 'H2SO4_dil' && r2 === 'Na2CO3') {
+            resultText.innerText = "现象:产生气泡。生成物:Na₂SO₄ + H₂O + CO₂↑";
+            gameData.stats.mood = clamp(gameData.stats.mood + 10);
+        } else {
+            resultText.innerText = "🧪 未发生反应,或者这是一项危险/无效的组合操作！";
+            gameData.stats.mood = clamp(gameData.stats.mood - 5);
+        }
+        updateUI();
+    }
+
+    function randomBoost(min = 5, max = 50) {
+        return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function playSport(sport) {
+        let moodGain = randomBoost();
+        gameData.stats.mood = clamp(gameData.stats.mood + moodGain);
+        passTime(0.5);
+        alert(`你在球场打了一会儿${sport}，心情提升了 +${moodGain}。`);
+    }
+
+    function talkCounselor() {
+        let moodGain = randomBoost();
+        let energyGain = randomBoost();
+        gameData.stats.mood = clamp(gameData.stats.mood + moodGain);
+        gameData.stats.energy = clamp(gameData.stats.energy + energyGain);
+        passTime(0.5);
+        alert(`你和心理老师聊了一会儿，心情 +${moodGain}，精力 +${energyGain}。`);
+    }
+
+    // --- 场景定义 ---
+    const scenes = {
+        'gate': {
+            title: '文渊中学 - 校大门',
+            desc: '标志性的红色大门，是梦想开始的地方。',
+            nav: ['academic', 'labHallway', 'cafeteria', 'sportsGround']
+        },
+        'academic': {
+            title: '博学楼 - 教室',
+            desc: '这里是学习的核心区域。黑板上写着：学而不思则罔。',
+            nav: ['gate', 'labHallway', 'lab', 'cafeteria'],
+            action: () => `<button class="btn" onclick="takeQuiz()">✍️ 参加学科测试 (解锁成就树)</button>`
+        },
+        'lab': {
+            title: '博学楼 - 化学实验室',
+            desc: '实验台上摆放着各种玻璃仪器(如烧瓶、集气瓶），通风橱正在运作。',
+            nav: ['academic', 'labHallway'],
+            action: () => `
+                <div class="interactive-zone">
+                    <h4>虚拟实验台</h4>
+                    <p>选择你要反应的试剂 (注意安全操作):</p>
+                    <select id="reagent1">
+                        <option value="HCl_dil">稀盐酸 (HCl)</option>
+                        <option value="HCl_conc">浓盐酸 (HCl)</option>
+                        <option value="H2SO4_dil">稀硫酸 (H2SO4)</option>
+                        <option value="H2O2">过氧化氢溶液 (H2O2)</option>
+                    </select>
+                    <select id="reagent2">
+                        <option value="NaOH">氢氧化钠 (NaOH)</option>
+                        <option value="Na2CO3">碳酸钠 (Na2CO3)</option>
+                        <option value="MnO2">二氧化锰粉末 (MnO2)</option>
+                        <option value="Zn">锌粒 (Zn)</option>
+                    </select>
+                    <br>
+                    <button class="btn" onclick="runExperiment()" style="margin-top: 10px;">🧪 混合并加热反应</button>
+                    <p id="experiment-result" style="font-weight:bold; color:#e74c3c; font-size:1.1em; margin-top:15px;"></p>
+                </div>`
+        },
+        'labHallway': {
+            title: '实验长廊 - 电学体验区',
+            desc: '这里是电学长廊，摆满了电池、导线、仪表、开关和特斯拉线圈。',
+            nav: ['academic', 'lab', 'gate'],
+            action: () => `
+                <div class="hallway-scene">
+                    <div class="equipment-note"> 🔧：拖拽金属棍靠近特斯拉线圈可以触发闪电放电。 </div>
+                    <div class="hallway-canvas" id="hallway-canvas">
+                        <div class="lab-sign">电学实验区</div>
+                        <div class="tesla-coil" id="tesla-coil">
+                            <div class="coil-sphere"></div>
+                            <div class="coil-body"></div>
+                            <div class="coil-base"></div>
+                        </div>
+                        <div class="tesla-lightning" id="tesla-lightning"></div>
+                        <div class="metal-rod" id="metal-rod" data-type="metal-rod" title="拖动金属棍靠近线圈"></div>
+                    </div>
+                    <div class="hallway-feedback" id="hallway-feedback">拖拽金属棍靠近特斯拉线圈可以触发闪电放电。</div>
+                    <button class="btn" onclick="resetHallwayScene()" style="background:#34495e;">🧹 清理实验区</button>
+                    
+                </div>`
+        },
+        'dorm': {
+            title: '学生公寓',
+            desc: '温馨的宿舍。记住，23:00后不睡觉会影响明天的精力哦！',
+            nav: ['cafeteria', 'academic', 'counseling'],
+            action: () => `
+                <button class="btn" onclick="sleep(8)">🛌 深度睡眠 8小时 (恢复精力)</button>
+                <button class="btn" onclick="sleep(1)">💤 眯一会 1小时</button>
+            `
+        },
+        'cafeteria': {
+            title: '文渊餐厅',
+            desc: '饭菜很香，今天有你最爱吃的红烧肉吗？',
+            nav: ['gate', 'dorm', 'academic', 'sportsGround'],
+            action: () => `
+                <div class="interactive-zone">
+                    <h4>餐饮窗口</h4>
+                    <button class="btn" onclick="eat()">🍱 吃正餐 (恢复大量饱食度，1小时)</button>
+                    <button class="btn" style="background:#f39c12" onclick="drink()">🧃 买饮料 (恢复水分，0.5小时)</button>
+                </div>`
+        },
+        'sportsGround': {
+            title: '文渊体育场',
+            desc: '这里设有羽毛球、乒乓球、篮球、排球、足球和跑步跑道，是释放压力的好地方。',
+            nav: ['gate', 'cafeteria', 'dorm'],
+            action: () => `
+                <div class="interactive-zone">
+                    <h4>体育活动</h4>
+                    <button class="btn" onclick="playSport('羽毛球')">🏸 打羽毛球</button>
+                    <button class="btn" onclick="playSport('乒乓球')">🏓 打乒乓球</button>
+                    <button class="btn" onclick="playSport('篮球')">⛹️‍♀️ 打篮球</button>
+                    <button class="btn" onclick="playSport('排球')">🏐 打排球</button>
+                    <button class="btn" onclick="playSport('足球')">⚽ 踢足球</button>
+                    <button class="btn" onclick="playSport('跑步')">🏃‍♂️ 跑步</button>
+                </div>`
+        },
+        'counseling': {
+            title: '心理辅导室',
+            desc: '这里有温暖的心理老师，可以聊一聊你的压力与心情。',
+            nav: ['dorm', 'cafeteria', 'gate'],
+            action: () => `
+                <div class="interactive-zone">
+                    <h4>心理老师咨询</h4>
+                    <p>与心理老师交谈，让你重新找回平静和能量。</p>
+                    <button class="btn" onclick="talkCounselor()">🧠 和心理老师谈一谈</button>
+                </div>`
+        }
+    };
+
+    let hallwayDragState = {
+        active: null,
+        type: '',
+        offsetX: 0,
+        offsetY: 0,
+        originalParent: null
+    };
+
+    let hallwayEffects = {
+        lastClose: false,
+        circuitState: {
+            components: {}, // 存储放置的组件信息
+            isClosed: false, // 电路是否闭合
+            current: 0, // 电流值(mA)
+            voltage: 0, // 电压值(V)
+            power: 0, // 功率(W)
+            switchStates: {} // 各开关的状态
+        }
+    };
+
+    function activateHallwayDrag() {
+        const canvas = document.getElementById('hallway-canvas');
+        if (!canvas) return;
+        document.querySelectorAll('#equipment-shelf .equipment-item, #metal-rod, .hallway-canvas .placed-item').forEach(item => {
+            item.style.touchAction = 'none';
+            // 为已放置的开关添加点击处理
+            if (item.classList.contains('placed-item') && item.dataset.equipment === 'switch') {
+                item.onclick = (e) => {
+                    e.stopPropagation();
+                    toggleSwitch(item);
+                };
+                item.ondblclick = (e) => e.stopPropagation();
+            }
+            item.onpointerdown = hallwayPointerDown;
+        });
+        if (!window.hallwayDragHandlersInstalled) {
+            document.addEventListener('pointermove', hallwayPointerMove);
+            document.addEventListener('pointerup', hallwayPointerUp);
+            document.addEventListener('pointercancel', hallwayPointerUp);
+            window.hallwayDragHandlersInstalled = true;
+        }
+        updateHallwayFeedback('实验区已准备好，拖动设备开始互动。');
+        hallwayEffects.lastClose = false;
+    }
+
+    function hallwayPointerDown(event) {
+        const target = event.currentTarget;
+        if (!(target instanceof HTMLElement)) return;
+        event.preventDefault();
+
+        const rect = target.getBoundingClientRect();
+        hallwayDragState.type = target.dataset.equipment || target.dataset.type || '';
+        hallwayDragState.offsetX = event.clientX - rect.left;
+        hallwayDragState.offsetY = event.clientY - rect.top;
+        hallwayDragState.originalParent = target.parentElement;
+
+        if (target.id === 'metal-rod') {
+            hallwayDragState.active = target;
+            target.style.cursor = 'grabbing';
+            target.classList.add('active');
+            updateHallwayFeedback('开始拖动金属棍，靠近特斯拉线圈可触发闪电。');
+        } else {
+            const clone = target.cloneNode(true);
+            clone.classList.add('drag-clone');
+            clone.classList.add('placed-item');
+            clone.dataset.equipment = target.dataset.equipment;
+            clone.style.position = 'absolute';
+            clone.style.width = `${rect.width}px`;
+            clone.style.height = `${rect.height}px`;
+            clone.style.left = `${rect.left}px`;
+            clone.style.top = `${rect.top}px`;
+            clone.style.pointerEvents = 'none';
+            document.body.appendChild(clone);
+            hallwayDragState.active = clone;
+            updateHallwayFeedback(`正在拖动 ${formatEquipmentName(hallwayDragState.type)}，放到实验区释放。`);
+        }
+        if (event.pointerId && typeof target.setPointerCapture === 'function') {
+            target.setPointerCapture(event.pointerId);
+        }
+        updateDragPosition(event.clientX, event.clientY);
+    }
+
+    function hallwayPointerMove(event) {
+        if (!hallwayDragState.active) return;
+        event.preventDefault();
+        updateDragPosition(event.clientX, event.clientY);
+        if (hallwayDragState.active.id === 'metal-rod') {
+            updateTeslaLightning();
+        }
+    }
+
+    function updateDragPosition(clientX, clientY) {
+        const node = hallwayDragState.active;
+        if (!node) return;
+        if (node.id === 'metal-rod') {
+            const canvas = document.getElementById('hallway-canvas');
+            const canvasRect = canvas.getBoundingClientRect();
+            const x = clientX - canvasRect.left - hallwayDragState.offsetX;
+            const y = clientY - canvasRect.top - hallwayDragState.offsetY;
+            node.style.left = `${Math.max(20, Math.min(canvasRect.width - 40, x))}px`;
+            node.style.top = `${Math.max(20, Math.min(canvasRect.height - 160, y))}px`;
+        } else {
+            hallwayDragState.active.style.left = `${clientX - hallwayDragState.offsetX}px`;
+            hallwayDragState.active.style.top = `${clientY - hallwayDragState.offsetY}px`;
+        }
+    }
+
+    function hallwayPointerUp(event) {
+        if (!hallwayDragState.active) return;
+        const node = hallwayDragState.active;
+        const canvas = document.getElementById('hallway-canvas');
+        const canvasRect = canvas ? canvas.getBoundingClientRect() : null;
+        if (node.id === 'metal-rod') {
+            updateTeslaLightning();
+            node.style.cursor = 'grab';
+            node.classList.remove('active');
+            if (canvasRect) {
+                snapRodToCoil(node, canvasRect);
+            }
+        } else if (canvasRect) {
+            const x = event.clientX - canvasRect.left;
+            const y = event.clientY - canvasRect.top;
+            if (x > 0 && x < canvasRect.width && y > 0 && y < canvasRect.height) {
+                node.classList.remove('drag-clone');
+                node.classList.add('placed-item');
+                node.style.position = 'absolute';
+                node.style.left = `${Math.max(12, Math.min(canvasRect.width - 90, x - 40))}px`;
+                node.style.top = `${Math.max(12, Math.min(canvasRect.height - 90, y - 40))}px`;
+                node.style.width = '84px';
+                node.style.height = '84px';
+                node.style.cursor = 'grab';
+                node.style.touchAction = 'none';
+                node.style.pointerEvents = 'auto';
+                
+                // 为开关添加特殊交互
+                if (node.dataset.equipment === 'switch') {
+                    const switchToggle = document.createElement('div');
+                    switchToggle.className = 'switch-toggle';
+                    node.innerHTML = '';
+                    node.appendChild(switchToggle);
+                    node.style.display = 'flex';
+                    node.style.alignItems = 'center';
+                    node.style.justifyContent = 'center';
+                    node.onclick = (e) => {
+                        e.stopPropagation();
+                        toggleSwitch(node);
+                    };
+                    node.ondblclick = (e) => e.stopPropagation();
+                }
+            
+            node.onpointerdown = hallwayPointerDown;
+            canvas.appendChild(node);
+            updateHallwayFeedback(`已将 ${formatEquipmentName(node.dataset.equipment)} 放置到实验区。`);
+            analyzeCircuit();
+        } else {
+            node.remove();
+        }
+        } else {
+            node.remove();
+        }
+        if (event.pointerId && typeof node.releasePointerCapture === 'function') {
+            try { node.releasePointerCapture(event.pointerId); } catch (e) {}
+        }
+        hallwayDragState.active = null;
+        hallwayDragState.type = '';
+    }
+
+    function updateTeslaLightning() {
+        const rod = document.getElementById('metal-rod');
+        const coil = document.getElementById('tesla-coil');
+        const beam = document.getElementById('tesla-lightning');
+        const feedback = document.getElementById('hallway-feedback');
+        if (!rod || !coil || !beam) return;
+
+        const rodRect = rod.getBoundingClientRect();
+        const coilRect = coil.getBoundingClientRect();
+        const canvas = document.getElementById('hallway-canvas');
+        const canvasRect = canvas.getBoundingClientRect();
+
+        const rodCenterX = rodRect.left + rodRect.width / 2;
+        const rodCenterY = rodRect.top + rodRect.height / 4;
+        const coilCenterX = coilRect.left + coilRect.width / 2;
+        const coilCenterY = coilRect.top + 16;
+
+        const dx = rodCenterX - coilCenterX;
+        const dy = rodCenterY - coilCenterY;
+        const distance = Math.sqrt(dx * dx + dy * dy);
+        const closeEnough = distance < 180;
+
+        if (closeEnough) {
+            beam.classList.add('active');
+            beam.style.height = `${distance}px`;
+            beam.style.left = `${coilCenterX - canvasRect.left}px`;
+            beam.style.top = `${coilCenterY - canvasRect.top}px`;
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+            beam.style.transform = `translateX(-50%) rotate(${angle}deg)`;
+            if (!hallwayEffects.lastClose) {
+                updateHallwayFeedback('⚡ 特斯拉线圈开始放电！继续将金属棍靠近线圈可以观察更强的闪电。');
+                hallwayEffects.lastClose = true;
+            }
+        } else {
+            beam.classList.remove('active');
+            if (hallwayEffects.lastClose) {
+                updateHallwayFeedback('金属棍离开了线圈，闪电效果消失。');
+            }
+            hallwayEffects.lastClose = false;
+        }
+    }
+
+    function navigateTo(id) {
+        // v2.0 的转场逻辑
+        let targetName = scenes[id].title.split(' - ')[1] || scenes[id].title;
+        showOverlay("前往 " + targetName + "...");
+        
+        setTimeout(() => {
+            gameData.location = id;
+            const s = scenes[id];
+            document.getElementById('scene-title').innerText = s.title;
+            document.getElementById('scene-desc').innerText = s.desc;
+            
+            // 渲染交互
+            let html = s.action ? s.action() : '<p>这里很安静...</p>';
+            document.getElementById('interaction-panel').innerHTML = html;
+            if (id === 'labHallway') {
+                setTimeout(() => {
+                    activateHallwayDrag();
+                    analyzeCircuit();
+                    updateCircuitUI();
+                }, 100);
+            }
+
+            // 渲染导航
+            let navHtml = '';
+            s.nav.forEach(n => {
+                navHtml += `<button class="btn" onclick="navigateTo('${n}')">➡️ 前往 ${scenes[n].title.split(' - ')[1] || scenes[n].title}</button>`;
+            });
+            document.getElementById('nav-panel').innerHTML = navHtml;
+            passTime(0.1);
+            hideOverlay();
+        }, 600);
+    }
+
+    function eat() {
+        gameData.stats.hunger = clamp(gameData.stats.hunger + 60);
+        gameData.stats.mood = clamp(gameData.stats.mood + 15);
+        passTime(1);
+        alert("吃饱了，感觉充满了力量！");
+    }
+
+    function drink() {
+        gameData.stats.thirst = clamp(gameData.stats.thirst + 45);
+        passTime(0.5);
+        alert("喝了饮料，清爽解渴！");
+    }
+
+    // --- 存档功能 ---
+    function toggleMenu() {
+        const panel = document.getElementById('menu-panel');
+        if (!panel) return;
+        panel.classList.toggle('show');
+    }
+
+    function exportGame() {
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(gameData));
+        const downloadAnchorNode = document.createElement('a');
+        downloadAnchorNode.setAttribute("href", dataStr);
+        downloadAnchorNode.setAttribute("download", `wenyuan_sim_day${gameData.day}.json`);
+        document.body.appendChild(downloadAnchorNode);
+        downloadAnchorNode.click();
+        downloadAnchorNode.remove();
+    }
+
+    function importGame(input) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                gameData = importedData;
+                updateUI();
+                navigateTo(gameData.location);
+                alert("存档导入成功！继续你的校园生活吧。");
+            } catch (err) {
+                alert("存档文件损坏或无效。");
+            }
+        };
+        reader.readAsText(file);
+    }
+    
+    function formatEquipmentName(key) {
+        const names = {
+            wire: '导线',
+            battery: '电池',
+            switch: '开关',
+            ammeter: '电流表',
+            voltmeter: '电压表',
+            rheostat: '滑动变阻器',
+            multimeter: '多用电表',
+            led: '发光二极管',
+            resistor: '电阻',
+            capacitor: '超级电容',
+            electroscope: '静电计',
+            caliper: '游标卡尺',
+            micrometer: '螺旋测微器'
+        };
+        return names[key] || '未知设备';
+    }
+    
+    function analyzeCircuit() {
+        const canvas = document.getElementById('hallway-canvas');
+        if (!canvas) return; // 如果canvas不存在，直接返回
+        
+        const components = Array.from(canvas.querySelectorAll('.placed-item')).map((el, idx) => ({
+            id: idx,
+            type: el.dataset.equipment,
+            element: el,
+            switchState: hallwayEffects.circuitState.switchStates[idx] || false
+        }));
+        
+        // 检查是否有电池
+        const hasBattery = components.some(c => c.type === 'battery');
+        // 检查是否有完整的闭合电路（需要开关打开）
+        const hasClosedSwitch = components.some(c => c.type === 'switch' && c.switchState);
+        // 如果没有开关但有电池和导线，默认电路闭合
+        const hasSwitch = components.some(c => c.type === 'switch');
+        const hasWire = components.some(c => c.type === 'wire');
+        
+        const isClosed = hasBattery && hasWire && (hasClosedSwitch || !hasSwitch);
+        
+        // 计算电流和电压
+        let voltage = hasBattery ? 1.5 : 0; // 简化：单个电池1.5V
+        let resistance = 10; // 默认阻值
+        let current = isClosed ? (voltage / resistance * 1000) : 0; // 转换为mA
+        
+        // 调整计算
+        const numBatteries = components.filter(c => c.type === 'battery').length;
+        voltage = numBatteries * 1.5;
+        
+        const numResistors = components.filter(c => c.type === 'resistor').length;
+        const hasRheostat = components.some(c => c.type === 'rheostat');
+        if (numResistors > 0) resistance = 10 + numResistors * 5;
+        if (hasRheostat) resistance += 5;
+        
+        hallwayEffects.circuitState.isClosed = isClosed;
+        hallwayEffects.circuitState.voltage = voltage;
+        hallwayEffects.circuitState.current = isClosed ? Math.round(voltage / resistance * 1000) : 0;
+        hallwayEffects.circuitState.power = hallwayEffects.circuitState.current / 1000 * voltage;
+        hallwayEffects.circuitState.components = components;
+        
+        updateCircuitUI();
+        updateLEDs(components, isClosed);
+    }
+    
+    function updateCircuitUI() {
+        const info = document.getElementById('circuit-info');
+        if (info) {
+            const state = hallwayEffects.circuitState.isClosed ? '✓ 闭合' : '✗ 未闭合';
+            info.textContent = `电路状态：${state} | 电流：${hallwayEffects.circuitState.current}mA | 电压：${hallwayEffects.circuitState.voltage.toFixed(1)}V | 功率：${hallwayEffects.circuitState.power.toFixed(2)}W`;
+        }
+    }
+    
+    function updateLEDs(components, isClosed) {
+        components.forEach(comp => {
+            if (comp.type === 'led') {
+                const icon = comp.element.querySelector('.equipment-icon');
+                if (icon) {
+                    if (isClosed && hallwayEffects.circuitState.current > 50) {
+                        icon.classList.add('active');
+                        comp.element.style.boxShadow = '0 0 16px rgba(241,196,15,0.8), 0 12px 24px rgba(0,0,0,0.18)';
+                    } else {
+                        icon.classList.remove('active');
+                        comp.element.style.boxShadow = '0 12px 24px rgba(0,0,0,0.18)';
+                    }
+                }
+            }
+        });
+    }
+    
+    function toggleSwitch(element) {
+        const switchIcon = element.querySelector('.switch-toggle');
+        if (switchIcon) {
+            switchIcon.classList.toggle('on');
+            const isOn = switchIcon.classList.contains('on');
+            const components = Array.from(document.getElementById('hallway-canvas').querySelectorAll('.placed-item'));
+            const index = components.indexOf(element);
+            hallwayEffects.circuitState.switchStates[index] = isOn;
+            updateHallwayFeedback(`开关已${isOn ? '打开' : '关闭'}。`);
+            analyzeCircuit();
+        }
+    }
+
+    function updateHallwayFeedback(text) {
+        const feedback = document.getElementById('hallway-feedback');
+        if (!feedback) return;
+        feedback.innerText = text;
+    }
+
+    function snapRodToCoil(node, canvasRect) {
+        const coil = document.getElementById('tesla-coil');
+        if (!coil || node.id !== 'metal-rod') return;
+        const rodRect = node.getBoundingClientRect();
+        const coilRect = coil.getBoundingClientRect();
+        const rodCenterX = rodRect.left + rodRect.width / 2;
+        const rodCenterY = rodRect.top + rodRect.height / 2;
+        const coilCenterX = coilRect.left + coilRect.width / 2;
+        const coilCenterY = coilRect.top + coilRect.height / 2;
+        const distance = Math.hypot(rodCenterX - coilCenterX, rodCenterY - coilCenterY);
+        if (distance < 80) {
+            node.style.left = `${Math.max(20, Math.min(canvasRect.width - 40, coilCenterX - canvasRect.left - 12))}px`;
+            node.style.top = `${Math.max(20, Math.min(canvasRect.height - 160, coilCenterY - canvasRect.top - 20))}px`;
+            updateHallwayFeedback('金属棍自动靠近特斯拉线圈，电弧更稳定了。');
+        }
+    }
+
+    function resetHallwayScene() {
+        const canvas = document.getElementById('hallway-canvas');
+        if (!canvas) return;
+        canvas.querySelectorAll('.placed-item').forEach(item => item.remove());
+        const rod = document.getElementById('metal-rod');
+        if (rod) {
+            rod.style.left = 'calc(50% + 120px)';
+            rod.style.bottom = '120px';
+            rod.style.transform = 'rotate(-10deg)';
+        }
+        const lightning = document.getElementById('tesla-lightning');
+        if (lightning) lightning.classList.remove('active');
+        hallwayEffects.lastClose = false;
+        hallwayEffects.circuitState.switchStates = {};
+        hallwayEffects.circuitState.components = {};
+        hallwayEffects.circuitState.isClosed = false;
+        hallwayEffects.circuitState.current = 0;
+        hallwayEffects.circuitState.voltage = 0;
+        hallwayEffects.circuitState.power = 0;
+        updateCircuitUI();
+        updateHallwayFeedback('实验区已清理，可以重新布置设备。');
+    }
+
+    function showOverlay(txt) {
+        const o = document.getElementById('overlay');
+        o.innerText = txt;
+        o.classList.add('overlay-active');
+    }
+
+    function hideOverlay() {
+        document.getElementById('overlay').classList.remove('overlay-active');
+    }
+
+</script>
+</body>
+</html>
